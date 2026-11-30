@@ -5,3 +5,9 @@
 .env
 .env.*
 !.env.example
+
+# Local development state
+/.gitnexus/
+/.paseo/
+/.gitleaks-report.json
+/release-package/

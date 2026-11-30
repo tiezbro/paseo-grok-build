@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate public docs and plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-public-docs.py
+      - uses: actions/setup-node@v7.0.0
+        if: ${{ hashFiles('package.json', 'paseo-plugin.json') != '' }}
+        with:
+          node-version: 24
+      - name: Validate and build plugin when present
+        if: ${{ hashFiles('package.json', 'paseo-plugin.json') != '' }}
+        run: |
+          npm ci
+          npm run validate
+          bash scripts/pack-plugin.sh

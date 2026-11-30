@@ -1,9 +1,13 @@
 # paseo-grok-build-cli
 
-An independent Paseo plugin project for the official Grok Build CLI. The goal is to make Grok Build's native features usable from Paseo, with each capability checked against the same version of the original CLI.
+An independent Paseo plugin project for the official [Grok Build CLI](https://docs.x.ai/build/overview). The goal is to make Grok Build's native features usable in Paseo and verify each one against the same version of the original CLI.
 
-The plugin will run the official CLI installed on the Paseo daemon host. Grok Build will remain responsible for execution. The plugin will adapt its session, tool, permission, mode, and status messages to Paseo and will be distributed as one npm package managed by Paseo. The package will not ship the official Grok executable or any account configuration.
+Grok Build remains the executor. The plugin connects to `grok agent stdio` using ACP; connections from Grok Build to model endpoints are verified separately using Responses. We plan to ship one npm package that Paseo can install and update. Users install Grok Build separately on the Paseo daemon host.
 
-The first integration will be an opt-in provider for new sessions. Existing Grok sessions and default routes will stay on their current provider during the trial. Restore, cancellation, and rollback are acceptance checks, along with installation and upgrades on an unmodified Paseo release.
+**Status: design and acceptance planning.** There is no installable plugin release yet. The new provider is planned as an opt-in for new sessions. The first checks cover retries, failure, cancellation and per-turn usage, followed by Plan and native questions. The [acceptance inventory](docs/design/research/grok-1.0.92-capability-acceptance.md) covers the wider CLI surface.
 
-Project status: repository initialized; no implementation, public repository, or npm release yet.
+- [Design decisions / 中文方案](docs/design/SCHEME.md)
+- [Research and prototype / 调研与原型](docs/design/README.md)
+- [GitHub CI and release process / 构建与发布](docs/operations/publishing.md)
+
+[Apache License 2.0](LICENSE). This independent project is not affiliated with xAI or Paseo.

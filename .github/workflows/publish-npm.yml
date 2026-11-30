@@ -1,0 +1,90 @@
+name: Publish npm package
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate release and build tarball
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+      - name: Verify release source
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          test -f package.json
+          test -f paseo-plugin.json
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          node -e 'const p = require("./package.json"); if (p.name !== "paseo-grok-build-cli" || p.private || "v" + p.version !== process.env.RELEASE_TAG) process.exit(1)'
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor HEAD origin/main
+      - run: |
+          python3 scripts/check-public-docs.py
+          npm ci
+          npm run validate
+          bash scripts/pack-plugin.sh
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: npm-package
+          path: release-package/
+          if-no-files-found: error
+
+  publish:
+    name: Publish npm and GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.16.0
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: npm-package
+          path: release-package
+      - name: Publish the verified tarball
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          package_dir="release-package"
+          package_file="$package_dir/paseo-grok-build-cli-${RELEASE_TAG#v}.tgz"
+          expected_integrity="$(node -p "require('./release-package/npm-pack.json')[0].integrity")"
+          published_integrity="$(npm view "paseo-grok-build-cli@${RELEASE_TAG#v}" dist.integrity || true)"
+          if [[ -n "$published_integrity" ]]; then
+            test "$published_integrity" = "$expected_integrity"
+          else
+            npm publish "$package_file" --access public --provenance --ignore-scripts
+          fi
+      - name: Attach the same tarball and file list to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          package_file="release-package/paseo-grok-build-cli-${RELEASE_TAG#v}.tgz"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$package_file" release-package/npm-pack-contents.txt --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" "$package_file" release-package/npm-pack-contents.txt --verify-tag --generate-notes --repo "$GITHUB_REPOSITORY"
+          fi
