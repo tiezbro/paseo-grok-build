@@ -446,7 +446,13 @@ BASH_BIN=$(resolve_bin "${BASH_BIN:-bash}") || {
   echo "bash not found" >&2
   exit 1
 }
-BASE=$(mktemp -d "${TMPDIR:-/tmp}/grok-worktree-check.XXXXXX") || exit 1
+BASE_PARENT=${TMPDIR:-/tmp}
+case "$BASE_PARENT" in
+  /*) ;;
+  *) BASE_PARENT=$(cd "$BASE_PARENT" && pwd) || exit 1 ;;
+esac
+BASE=$(mktemp -d "$BASE_PARENT/grok-worktree-check.XXXXXX") || exit 1
+BASE=$(abspath "$BASE")
 mkdir -p "$BASE/home" "$BASE/tmp" "$BASE/run" "$BASE/seed"
 chmod 700 "$BASE/home" "$BASE/tmp" "$BASE/run"
 SAFE_PATH=$(dirname "$GIT_BIN"):$(dirname "$PYTHON_BIN"):$(dirname "$GROK_BIN"):/usr/bin:/bin
