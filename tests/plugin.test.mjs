@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { createGrokBuildProvider } from "../server/provider.ts";
+
+test("registers the Grok Build provider through the public plugin API", () => {
+  const provider = createGrokBuildProvider();
+
+  assert.equal(provider.id, "grok-build");
+  assert.equal(provider.label, "Grok Build");
+  assert.deepEqual(provider.command, ["grok", "agent", "stdio"]);
+  assert.equal(typeof provider.connect, "function");
+});
+
+test("plugin manifest declares the supported Paseo version", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../paseo-plugin.json", import.meta.url), "utf8"));
+
+  assert.equal(manifest.id, "paseo-grok-build-cli");
+  assert.equal(manifest.requirements.paseo, ">=0.18.1");
+});

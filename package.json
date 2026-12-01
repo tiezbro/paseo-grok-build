@@ -1,0 +1,28 @@
+{
+  "name": "paseo-grok-build-cli",
+  "version": "0.1.0",
+  "description": "Paseo provider plugin for the official Grok Build CLI",
+  "type": "module",
+  "license": "Apache-2.0",
+  "files": [
+    "index.server.ts",
+    "server",
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "validate": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.18.1",
+    "@types/node": "^26.1.1",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
