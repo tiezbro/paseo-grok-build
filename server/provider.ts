@@ -1,3 +1,5 @@
+import { appendFileSync } from "node:fs";
+
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
@@ -23,9 +25,21 @@ export function createGrokBuildProvider(): ProviderRegistration {
   return {
     ...base,
     async connect(request) {
+      const tracePath = process.env.GROK_BUILD_USAGE_TRACE;
       const tracker = new GrokUsageTracker({
         command: request.launch?.command ?? COMMAND[0],
         env: { ...process.env, ...(request.launch?.env ?? {}) },
+        ...(tracePath
+          ? {
+              trace: (entry) => {
+                try {
+                  appendFileSync(tracePath, `${JSON.stringify(entry)}\n`);
+                } catch {
+                  // Tracing is a test aid; a failed write must not affect usage.
+                }
+              },
+            }
+          : {}),
       });
       const provider = runAcpProvider({
         ...providerOptions,

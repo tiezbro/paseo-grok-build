@@ -32,6 +32,17 @@ export interface GrokContextReading {
   maxTokens: number;
 }
 
+export type GrokUsageTrace =
+  | {
+      type: "info";
+      sessionId: string;
+      nativeSessionId: string;
+      payload: unknown;
+      reading: GrokContextReading | null;
+    }
+  | { type: "info_error"; sessionId: string; nativeSessionId: string; error: string }
+  | { type: "usage"; sessionId: string; nativeSessionId: string; usage: ProviderUsage };
+
 type JsonRecord = Record<string, unknown>;
 
 interface SessionState {
@@ -39,7 +50,6 @@ interface SessionState {
   request?: AcpRequest;
   turnUsage?: GrokTurnUsage;
   lastTokenUsage?: ProviderUsage;
-  lastContext?: GrokContextReading;
   contextKey?: string;
   refreshing?: boolean;
   refreshAgain?: boolean;
@@ -56,6 +66,7 @@ export interface GrokUsageTrackerOptions {
   command: string;
   env?: NodeJS.ProcessEnv;
   runUsage?: (nativeSessionId: string) => Promise<string>;
+  trace?: (entry: GrokUsageTrace) => void;
 }
 
 function record(value: unknown): JsonRecord | null {
@@ -190,13 +201,6 @@ export function turnUsageFromNotification(params: unknown): GrokTurnUsage | null
   return result;
 }
 
-export function compactionContextFromNotification(params: unknown): number | null {
-  const update = record(record(params)?.update);
-  if (!update || update.sessionUpdate !== "auto_compact_completed") return null;
-  const after = finiteNumber(update.tokens_after);
-  return after !== undefined && after >= 0 ? after : null;
-}
-
 export class GrokUsageTracker {
   private readonly sessions = new Map<string, SessionState>();
   private readonly listeners = new Set<(update: GrokUsageUpdate) => void>();
@@ -245,21 +249,12 @@ export class GrokUsageTracker {
             : {}),
         };
         if (!replayed) state.turnUsage = usage;
-        const max = state.lastContext?.maxTokens;
-        if (max !== undefined && usage.totalTokens !== undefined) {
-          this.publishContext(sessionId, { usedTokens: usage.totalTokens, maxTokens: max });
-        }
       }
       if (!replayed) this.refreshContext(sessionId);
       return;
     }
 
     if (update.sessionUpdate === "auto_compact_completed") {
-      const used = compactionContextFromNotification(params);
-      const max = state.lastContext?.maxTokens;
-      if (used !== null && max !== undefined) {
-        this.publishContext(sessionId, { usedTokens: used, maxTokens: max });
-      }
       this.refreshContext(sessionId);
     }
   }
@@ -295,9 +290,23 @@ export class GrokUsageTracker {
       .then((payload) => {
         if (!this.sessions.has(sessionId)) return;
         const reading = contextFromSessionInfo(payload);
+        this.options.trace?.({
+          type: "info",
+          sessionId,
+          nativeSessionId,
+          payload,
+          reading,
+        });
         if (reading) this.publishContext(sessionId, reading);
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        this.options.trace?.({
+          type: "info_error",
+          sessionId,
+          nativeSessionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      })
       .finally(() => {
         state.refreshing = false;
         if (state.refreshAgain) {
@@ -349,7 +358,6 @@ export class GrokUsageTracker {
 
   private publishContext(sessionId: string, reading: GrokContextReading): void {
     const state = this.state(sessionId);
-    state.lastContext = reading;
     const usage: ProviderUsage = {
       ...(state.lastTokenUsage ?? {}),
       contextWindowUsedTokens: reading.usedTokens,
@@ -358,6 +366,12 @@ export class GrokUsageTracker {
     const key = JSON.stringify(usage);
     if (key === state.contextKey) return;
     state.contextKey = key;
+    this.options.trace?.({
+      type: "usage",
+      sessionId,
+      nativeSessionId: state.nativeSessionId ?? "",
+      usage,
+    });
     this.publish({ type: "usage", sessionId, usage });
   }
 
@@ -422,10 +436,10 @@ export function attachUsageEvents(
       clearTimeout(timer);
       flushTimers.delete(sessionId);
     }
+    delivered.add(sessionId);
     const pending = queued.get(sessionId);
     if (!pending) return;
     queued.delete(sessionId);
-    delivered.add(sessionId);
     for (const update of pending) deliver(update);
   };
 

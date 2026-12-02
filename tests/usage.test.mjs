@@ -3,7 +3,6 @@ import test from "node:test";
 
 import {
   attachUsageEvents,
-  compactionContextFromNotification,
   contextFromSessionInfo,
   formatTokenCount,
   GrokUsageTracker,
@@ -107,16 +106,6 @@ test("turn usage is read from the native turn completion notification", () => {
     totalTokens: 18,
   });
   assert.equal(turnUsageFromNotification({ sessionId: "s1", update: { sessionUpdate: "turn_completed" } }), null);
-});
-
-test("compaction reading keeps the tokens after the summary", () => {
-  assert.equal(
-    compactionContextFromNotification({
-      update: { sessionUpdate: "auto_compact_completed", tokens_before: 1500, tokens_after: 420 },
-    }),
-    420,
-  );
-  assert.equal(compactionContextFromNotification({ update: { sessionUpdate: "auto_compact_completed" } }), null);
 });
 
 test("token counts use the same compact display as the rest of Paseo", () => {
@@ -247,14 +236,74 @@ test("a duplicate turn notification is not counted twice", () => {
   );
 });
 
-test("a replayed turn completion updates context but never the next turn's metrics", async () => {
-  const tracker = trackerWith(async () => null);
-  const fake = fakeConnection();
-  const connection = attachUsageEvents(fake.connection, tracker);
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
+
+function openSession(tracker, fake) {
   const events = [];
+  const connection = attachUsageEvents(fake.connection, tracker);
   connection.onEvent((event) => events.push(event));
   fake.emit({ type: "session.opened", sessionId: "s1", cwd: "/tmp", capabilities: [], restoration: "core" });
+  fake.emit({ type: "session.ready", sessionId: "s1" });
+  return events;
+}
 
+test("turn usage never becomes the current context before the official info arrives", async () => {
+  const pending = deferred();
+  const tracker = trackerWith(() => pending.promise);
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+
+  tracker.rememberNativeSession("s1", "native-1");
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
+  tracker.observeNotification("s1", "_x.ai/session_notification", {
+    sessionId: "s1",
+    update: {
+      sessionUpdate: "turn_completed",
+      usage: { inputTokens: 11, outputTokens: 7, cachedReadTokens: 3, totalTokens: 18 },
+    },
+  });
+  await settle();
+  assert.equal(events.some((event) => event.type === "session.usage"), false);
+
+  pending.resolve({ result: { context: { used: 500, total: 4096 } } });
+  await settle();
+  assert.deepEqual(
+    events.filter((event) => event.type === "session.usage").map((event) => event.usage),
+    [
+      {
+        inputTokens: 11,
+        outputTokens: 7,
+        cachedInputTokens: 3,
+        contextWindowUsedTokens: 500,
+        contextWindowMaxTokens: 4096,
+      },
+    ],
+  );
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "completed" });
+  assert.deepEqual(
+    events.find((event) => event.type === "session.turn" && event.state === "completed").metrics,
+    [
+      { label: "Tokens", value: "11 ↑ · 7 ↓" },
+      { label: "Cache", value: "27%" },
+    ],
+  );
+});
+
+test("a replayed turn feeds the next snapshot but never becomes the current context", async () => {
+  const pending = deferred();
+  const tracker = trackerWith(() => pending.promise);
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+
+  tracker.rememberNativeSession("s1", "native-1");
   tracker.observeNotification("s1", "_x.ai/session/update", {
     sessionId: "s1",
     update: {
@@ -264,31 +313,81 @@ test("a replayed turn completion updates context but never the next turn's metri
     _meta: { isReplay: true },
   });
   await settle();
+  assert.equal(events.some((event) => event.type === "session.usage"), false);
+
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
   fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "completed" });
-  assert.equal(events.find((event) => event.type === "session.turn").metrics, undefined);
+  assert.equal(events.find((event) => event.type === "session.turn" && event.state === "completed").metrics, undefined);
+
+  pending.resolve({ result: { context: { used: 700, total: 4096 } } });
+  await settle();
+  assert.deepEqual(
+    events.filter((event) => event.type === "session.usage").map((event) => event.usage),
+    [
+      {
+        inputTokens: 31,
+        outputTokens: 5,
+        cachedInputTokens: 3,
+        contextWindowUsedTokens: 700,
+        contextWindowMaxTokens: 4096,
+      },
+    ],
+  );
 });
 
-test("a failed context read stays unavailable instead of reporting zero", async () => {
+test("compaction waits for the official context instead of using tokens_after", async () => {
+  const pending = deferred();
+  const tracker = trackerWith(() => pending.promise);
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+
+  tracker.rememberNativeSession("s1", "native-1");
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
+  tracker.observeNotification("s1", "_x.ai/session_notification", {
+    sessionId: "s1",
+    update: { sessionUpdate: "auto_compact_completed", tokens_before: 1500, tokens_after: 420 },
+  });
+  await settle();
+  assert.equal(events.some((event) => event.type === "session.usage"), false);
+
+  pending.resolve({ result: { context: { used: 500, total: 4096 } } });
+  await settle();
+  assert.deepEqual(
+    events.filter((event) => event.type === "session.usage").map((event) => event.usage),
+    [{ contextWindowUsedTokens: 500, contextWindowMaxTokens: 4096 }],
+  );
+});
+
+test("a failed context read keeps turn metrics but publishes no context or zero", async () => {
   const tracker = trackerWith(async () => {
     throw new Error("Method not found");
   });
   const fake = fakeConnection();
-  const connection = attachUsageEvents(fake.connection, tracker);
-  const events = [];
-  connection.onEvent((event) => events.push(event));
-  fake.emit({ type: "session.opened", sessionId: "s1", cwd: "/tmp", capabilities: [], restoration: "core" });
-  fake.emit({ type: "session.ready", sessionId: "s1" });
+  const events = openSession(tracker, fake);
+
+  tracker.rememberNativeSession("s1", "native-1");
   fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
+  tracker.observeNotification("s1", "_x.ai/session_notification", {
+    sessionId: "s1",
+    update: {
+      sessionUpdate: "turn_completed",
+      usage: { inputTokens: 11, outputTokens: 7, cachedReadTokens: 3, totalTokens: 18 },
+    },
+  });
   await settle();
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "completed" });
   assert.equal(events.some((event) => event.type === "session.usage"), false);
+  assert.deepEqual(
+    events.find((event) => event.type === "session.turn" && event.state === "completed").metrics,
+    [
+      { label: "Tokens", value: "11 ↑ · 7 ↓" },
+      { label: "Cache", value: "27%" },
+    ],
+  );
 
   const zeroTracker = trackerWith(async () => ({ result: { context: { used: 0, total: 8192 } } }));
   const zeroFake = fakeConnection();
-  const zero = attachUsageEvents(zeroFake.connection, zeroTracker);
-  const zeroEvents = [];
-  zero.onEvent((event) => zeroEvents.push(event));
-  zeroFake.emit({ type: "session.opened", sessionId: "s1", cwd: "/tmp", capabilities: [], restoration: "core" });
-  zeroFake.emit({ type: "session.ready", sessionId: "s1" });
+  const zeroEvents = openSession(zeroTracker, zeroFake);
   zeroTracker.rememberNativeSession("s1", "native-1");
   await settle();
   zeroFake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
@@ -320,4 +419,24 @@ test("the session summary is cumulative and not repeated for the same totals", a
     { label: "Session tokens", value: "82 ↑ · 22 ↓" },
     { label: "Session cache", value: "7%" },
   ]);
+});
+
+test("trace records the official info and the usage sent to Paseo", async () => {
+  const entries = [];
+  const tracker = new GrokUsageTracker({
+    command: "grok",
+    runUsage: async () => "",
+    trace: (entry) => entries.push(entry),
+  });
+  tracker.rememberRequest("s1", async () => ({ result: { context: { used: 500, total: 4096 } } }));
+  const fake = fakeConnection();
+  openSession(tracker, fake);
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
+
+  const info = entries.filter((entry) => entry.type === "info").at(-1);
+  const usage = entries.filter((entry) => entry.type === "usage").at(-1);
+  assert.deepEqual(info.reading, { usedTokens: 500, maxTokens: 4096 });
+  assert.deepEqual(usage.usage, { contextWindowUsedTokens: 500, contextWindowMaxTokens: 4096 });
 });
