@@ -89,7 +89,11 @@ const failDelayed = fixture(
 );
 const longStderr = fixture(
   "long-stderr.cjs",
-  'process.stderr.write("A".repeat(20000) + "TAIL-MARKER\\n"); process.exit(9);\n',
+  'process.stderr.write("A".repeat(20000) + "\\nTAIL-MARKER\\n"); process.exit(9);\n',
+);
+const truncatedSecret = fixture(
+  "truncated-secret.cjs",
+  'process.stderr.write("SECRET-FRAGMENT " + "X".repeat(20000) + "\\nvisible-tail-line\\n"); process.exit(9);\n',
 );
 const normal = fixture(
   "normal.cjs",
@@ -127,7 +131,7 @@ const lateStderr = fixture(
 );
 const secretStderr = fixture(
   "secret-stderr.cjs",
-  'process.stderr.write("Authorization: Bearer SYNTHETIC-BEARER\\napi_key=SYNTHETIC-API-KEY\\nvisible failure line\\n"); process.exit(9);\n',
+  'process.stderr.write(\'{"api_key": "SYNTHETIC-JSON-KEY", "Authorization": "Bearer SYNTHETIC-JSON-BEARER", "note": "visible"}\\nAuthorization: Bearer SYNTHETIC-BEARER\\napi_key=SYNTHETIC-API-KEY\\nvisible failure line\\n\'); process.exit(9);\n',
 );
 const protocolError = fixture(
   "protocol-error.cjs",
@@ -216,11 +220,13 @@ test("obvious credentials are redacted before the error is delivered", async () 
     const message = await proxy.next();
     assert.equal(message.id, 49);
     assert.match(message.error.message, /exit code 9/);
-    assert.match(message.error.message, /Authorization: Bearer \[redacted\]/);
-    assert.match(message.error.message, /api_key=\[redacted\]/);
+    assert.match(message.error.message, /\[redacted\]/);
     assert.match(message.error.message, /visible failure line/);
+    assert.match(message.error.message, /"note": "visible"/);
     assert.doesNotMatch(message.error.message, /SYNTHETIC-BEARER/);
     assert.doesNotMatch(message.error.message, /SYNTHETIC-API-KEY/);
+    assert.doesNotMatch(message.error.message, /SYNTHETIC-JSON-KEY/);
+    assert.doesNotMatch(message.error.message, /SYNTHETIC-JSON-BEARER/);
   } finally {
     proxy.close();
   }
@@ -251,6 +257,20 @@ test("stderr is bounded and marked truncated", async () => {
     assert.match(message.error.message, /\[stderr truncated\]/);
     assert.match(message.error.message, /TAIL-MARKER/);
     assert.ok(message.error.message.length < 17000, `message length ${message.error.message.length}`);
+  } finally {
+    proxy.close();
+  }
+});
+
+test("a truncated tail never exposes a partial secret line", async () => {
+  const proxy = startProxy(truncatedSecret);
+  try {
+    proxy.send(initialize(50));
+    const message = await proxy.next();
+    assert.equal(message.id, 50);
+    assert.match(message.error.message, /\[stderr truncated\]/);
+    assert.match(message.error.message, /visible-tail-line/);
+    assert.doesNotMatch(message.error.message, /SECRET-FRAGMENT/);
   } finally {
     proxy.close();
   }

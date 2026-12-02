@@ -33,7 +33,11 @@ child.stderr.on("data", function (chunk) {
   if (initializeSettled || initializeFailureSent) return;
   childStderr.text += String(chunk);
   if (childStderr.text.length > STDERR_LIMIT) {
-    childStderr.text = childStderr.text.slice(-STDERR_LIMIT);
+    const cut = childStderr.text.length - STDERR_LIMIT;
+    const newline = childStderr.text.indexOf("\n", cut);
+    // Drop the partial first line so a truncated tail never starts with a
+    // value whose key was cut off.
+    childStderr.text = newline === -1 ? "" : childStderr.text.slice(newline + 1);
     childStderr.truncated = true;
   }
 });
@@ -157,7 +161,7 @@ function redactCredentials(text) {
   return text
     .replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [redacted]")
     .replace(
-      /((?:api[_-]?key|apikey|x-api-key|access[_-]?token|refresh[_-]?token|token|password|secret)\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/gi,
+      /((?:api[_-]?key|apikey|x-api-key|access[_-]?token|refresh[_-]?token|authorization|token|password|secret)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/gi,
       "$1[redacted]",
     );
 }
