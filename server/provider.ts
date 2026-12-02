@@ -6,11 +6,15 @@ import {
   questionCatalogCacheKey,
   wrapQuestionConnection,
 } from "./questions.ts";
+import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
-const ID = "grok-build";
-const LABEL = "Grok Build";
-const DESCRIPTION = "The official Grok Build CLI through its native ACP stdio server";
+
+const providerOptions = {
+  id: "grok-build",
+  label: "Grok Build",
+  description: "The official Grok Build CLI through its native ACP stdio server",
+} as const;
 
 export function startupFailureMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -18,24 +22,28 @@ export function startupFailureMessage(error: unknown): string {
 
 export function createGrokBuildProvider(): ProviderRegistration {
   return {
-    id: ID,
-    label: LABEL,
-    description: DESCRIPTION,
+    ...providerOptions,
     command: COMMAND,
     launchWrap: true,
     catalogRefresh: "on_demand",
     getCatalogCacheKey: questionCatalogCacheKey,
     async connect(request) {
+      const tracker = new GrokUsageTracker({
+        command: request.launch?.command ?? COMMAND[0],
+        env: { ...process.env, ...(request.launch?.env ?? {}) },
+      });
       const bridge = await createQuestionBridge(request.launch);
       try {
         const acp = runAcpProvider({
-          id: ID,
-          label: LABEL,
-          description: DESCRIPTION,
+          ...providerOptions,
           command: bridge.command,
+          transformers: [createUsageTransformer(tracker)],
         });
         const connection = await acp.connect({ ...request, launch: undefined });
-        const wrapped = wrapQuestionConnection(connection, bridge.control);
+        const wrapped = wrapQuestionConnection(
+          attachUsageEvents(connection, tracker),
+          bridge.control,
+        );
         return {
           ...wrapped,
           async close() {
