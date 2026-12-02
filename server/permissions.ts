@@ -1,18 +1,12 @@
 import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type {
+  ProviderCatalog,
   ProviderConfigState,
   ProviderConnection,
   ProviderEvent,
   ProviderMode,
-  ProviderPersistence,
 } from "@getpaseo/plugin/server/provider";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
-
-export const NATIVE_MODES: readonly ProviderMode[] = [
-  { id: "plan", label: "Plan", description: "Research and propose a plan before changing files" },
-  { id: "ask", label: "Ask", description: "Answer questions without changing files" },
-  { id: "default", label: "Agent", description: "Use the session's tools to make changes" },
-];
 
 export const FULL_ACCESS_MODE: ProviderMode = {
   id: "full-access",
@@ -23,7 +17,6 @@ export const FULL_ACCESS_MODE: ProviderMode = {
   isUnattended: true,
 };
 
-const MODES: readonly ProviderMode[] = [...NATIVE_MODES, FULL_ACCESS_MODE];
 const FULL_ACCESS = FULL_ACCESS_MODE.id;
 const FULL_ACCESS_NATIVE_MODE = "default";
 
@@ -37,11 +30,14 @@ export interface PermissionsBridge {
 
 interface SessionState {
   nativeSessionId?: string;
-  selectedMode?: string;
   fullAccess: boolean;
   pendingNativeMode?: string;
   applyMode?: (modeId: string) => Promise<JsonValue>;
   autoApproved: Set<string>;
+}
+
+function withFullAccess(modes: readonly ProviderMode[]): readonly ProviderMode[] {
+  return modes.some((mode) => mode.id === FULL_ACCESS) ? modes : [...modes, FULL_ACCESS_MODE];
 }
 
 function allowOnceAction(request: PermissionRequest): PermissionAction | undefined {
@@ -77,28 +73,21 @@ export function createPermissionsBridge(): PermissionsBridge {
   };
 
   const transformer: AcpTransformer = {
-    discover(catalog) {
-      return { ...catalog, modes: MODES };
-    },
-    config(config: ProviderConfigState, context) {
-      const state = sessions.get(context.sessionId);
-      return {
-        ...config,
-        modes: MODES,
-        ...(state?.selectedMode ? { mode: state.selectedMode } : {}),
-      };
-    },
     async configure(change, context) {
-      if (change.target !== "mode") return "pass";
-      if (!change.value) throw new Error("Grok mode cannot be cleared");
+      if (change.target !== "mode" || change.value !== FULL_ACCESS) {
+        const state = sessions.get(context.sessionId);
+        if (state) state.fullAccess = false;
+        return "pass";
+      }
       const state = stateFor(context.sessionId);
       state.applyMode = (modeId) =>
         context.request("session/set_mode", { sessionId: state.nativeSessionId ?? "", modeId });
-      state.selectedMode = change.value;
-      state.fullAccess = change.value === FULL_ACCESS;
-      const nativeMode = state.fullAccess ? FULL_ACCESS_NATIVE_MODE : change.value;
-      if (state.nativeSessionId) await requestMode(state, nativeMode);
-      else state.pendingNativeMode = nativeMode;
+      state.fullAccess = true;
+      if (state.nativeSessionId) {
+        await requestMode(state, FULL_ACCESS_NATIVE_MODE);
+      } else {
+        state.pendingNativeMode = FULL_ACCESS_NATIVE_MODE;
+      }
       return "handled";
     },
   };
@@ -108,6 +97,11 @@ export function createPermissionsBridge(): PermissionsBridge {
       for (const listener of listeners) listener(event);
     };
     const present = (event: ProviderEvent, listeners: Set<(event: ProviderEvent) => void>): void => {
+      if (event.type === "catalog") {
+        const catalog: ProviderCatalog = { ...event.catalog, modes: withFullAccess(event.catalog.modes) };
+        forward({ ...event, catalog }, listeners);
+        return;
+      }
       if (event.type === "session.opened") {
         const state = stateFor(event.sessionId);
         state.nativeSessionId = nativeSessionIdFromPersistence(event.persistence) ?? state.nativeSessionId;
@@ -117,6 +111,16 @@ export function createPermissionsBridge(): PermissionsBridge {
           void requestMode(state, mode).catch(() => undefined);
         }
         forward(event, listeners);
+        return;
+      }
+      if (event.type === "session.config") {
+        const state = sessions.get(event.sessionId);
+        const config: ProviderConfigState = {
+          ...event.config,
+          modes: withFullAccess(event.config.modes),
+          ...(state?.fullAccess ? { mode: FULL_ACCESS } : {}),
+        };
+        forward({ ...event, config }, listeners);
         return;
       }
       if (event.type === "session.permission_resolved") {
