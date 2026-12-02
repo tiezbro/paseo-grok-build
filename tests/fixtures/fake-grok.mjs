@@ -1,98 +1,123 @@
-#!/usr/bin/env node
-// A stand-in for the official Grok CLI at the installation seam. Each behaviour is selected with
-// FAKE_GROK_MODE so a test can play the real executable without mocking the plugin's own code.
-import { appendFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
 
-const mode = process.env.FAKE_GROK_MODE ?? "version-ok";
-const args = process.argv.slice(2);
+const logPath = process.env.FAKE_GROK_LOG;
+const envDump = process.env.FAKE_GROK_ENV_DUMP;
+const mode = process.env.FAKE_GROK_MODE ?? "single";
 
-if (process.env.FAKE_GROK_ARGV_LOG) {
-  appendFileSync(process.env.FAKE_GROK_ARGV_LOG, `${JSON.stringify(args)}\n`);
+if (envDump) {
+  writeFileSync(
+    `${envDump}.${process.pid}.json`,
+    JSON.stringify({ ...process.env, __cwd: process.cwd() }),
+  );
 }
 
-function finish(stdout, stderr, code) {
-  if (stdout) process.stdout.write(stdout);
-  if (stderr) process.stderr.write(stderr);
-  process.exit(code);
-}
+const record = (entry) => {
+  if (logPath) appendFileSync(logPath, `${JSON.stringify(entry)}\n`);
+};
+const send = (message) => {
+  const wire = { jsonrpc: "2.0", ...message };
+  record({ direction: "out", message: wire });
+  process.stdout.write(`${JSON.stringify(wire)}\n`);
+};
 
-if (args.length === 1 && args[0] === "--version") {
-  if (mode === "version-ok") finish("grok 1.2.3 (deadbeef)\n", "", 0);
-  if (mode === "version-plain") finish("1.2.3\n", "", 0);
-  if (mode === "version-broken") finish("", "Segmentation fault\n", 139);
-  finish(`unknown mode ${mode}\n`, "", 2);
-}
+const questionMode = mode === "crash" ? "single" : mode;
+const questions = {
+  single: [
+    {
+      question: "Choose a colour",
+      options: [{ label: "Blue", description: "Blue label" }, { label: "Green" }],
+      multiSelect: false,
+    },
+  ],
+  multi: [
+    {
+      question: "Pick colours",
+      options: [{ label: "Blue" }, { label: "Green" }, { label: "Red" }],
+      multiSelect: true,
+    },
+    { question: "Any notes?", options: [], multiSelect: false },
+  ],
+  malformed: [],
+}[questionMode] ?? [];
 
-const json = args.includes("--json");
+const sessionId = `native-fake-${process.pid}`;
+let promptRequestId = null;
+let questionRequestId = null;
+let promptCount = 0;
 
-if (args[0] === "update" && args[1] === "--check" && args.length === (json ? 3 : 2)) {
-  if (mode === "check-available") {
-    finish(
-      `${JSON.stringify({
-        currentVersion: "1.2.3",
-        latestVersion: "1.2.4",
-        updateAvailable: true,
-        installer: "internal",
-        channel: "stable",
-        autoUpdate: false,
-        error: null,
-      })}\n`,
-      "",
-      0,
-    );
+createInterface({ input: process.stdin }).on("line", (line) => {
+  let message;
+  try {
+    message = JSON.parse(line);
+  } catch {
+    return;
   }
-  if (mode === "check-current") {
-    finish(
-      `${JSON.stringify({
-        currentVersion: "1.2.3",
-        latestVersion: "1.2.3",
-        updateAvailable: false,
-        installer: "internal",
-        channel: "stable",
-        autoUpdate: false,
-        error: null,
-      })}\n`,
-      "",
-      0,
-    );
-  }
-  if (mode === "check-cli-error") {
-    finish(
-      `${JSON.stringify({
-        currentVersion: "1.2.3",
-        latestVersion: null,
-        updateAvailable: false,
-        installer: "internal",
-        channel: "stable",
-        autoUpdate: false,
-        error: "cannot reach the release server",
-      })}\n`,
-      "",
-      0,
-    );
-  }
-  if (mode === "check-garbage") finish("not json at all\n", "", 0);
-  if (mode === "check-exit") finish("", "network unreachable\n", 1);
-  finish(`unknown mode ${mode}\n`, "", 2);
-}
+  record({ direction: "in", message });
 
-if (args.length === 1 && args[0] === "update") {
-  if (mode === "update-ok") finish("Downloading Grok 1.2.4...\n\nInstalled 1.2.4.\n", "", 0);
-  if (mode === "update-fail") finish("Downloading Grok 1.2.4...\n", "error: permission denied\n", 3);
-  // The official CLI prints the cause, then a remedy it tells the user to run.
-  if (mode === "update-fail-with-remedy") {
-    finish(
-      "Error: Auto-update failed: permission denied (os error 13)\n\nPlease reinstall via:\n",
-      "  curl -fsSL https://x.ai/cli/install.sh | bash\n",
-      1,
-    );
+  if (message.method === "initialize") {
+    send({
+      id: message.id,
+      result: {
+        protocolVersion: 1,
+        agentCapabilities: { loadSession: true, promptCapabilities: { image: true } },
+      },
+    });
+    return;
   }
-  if (mode === "update-slow") {
-    // A long download the daemon can abort.
-    setTimeout(() => finish("Downloading Grok 1.2.4...\n", "", 0), 30_000);
-  } else {
-    finish(`unknown mode ${mode}\n`, "", 2);
-  }
-}
 
-finish(`unexpected arguments ${JSON.stringify(args)}\n`, "", 64);
+  if (message.method === "session/new") {
+    send({ id: message.id, result: { sessionId } });
+    return;
+  }
+
+  if (message.method === "session/set_mode") {
+    send({ id: message.id, result: {} });
+    send({
+      method: "session/update",
+      params: {
+        sessionId,
+        update: { sessionUpdate: "current_mode_update", currentModeId: message.params?.modeId },
+      },
+    });
+    return;
+  }
+
+  if (message.method === "session/prompt") {
+    promptRequestId = message.id;
+    promptCount += 1;
+    questionRequestId = 99 + promptCount;
+    send({
+      id: questionRequestId,
+      method: "_x.ai/ask_user_question",
+      params: { sessionId, toolCallId: "tool-call-1", questions, mode: "default" },
+    });
+    if (mode === "crash") setTimeout(() => process.exit(1), 20);
+    return;
+  }
+
+  if (message.method === "session/cancel") {
+    if (promptRequestId !== null) {
+      send({ id: promptRequestId, result: { stopReason: "cancelled" } });
+      promptRequestId = null;
+    }
+    return;
+  }
+
+  if (message.id === questionRequestId && ("result" in message || "error" in message)) {
+    if (promptRequestId !== null) {
+      send({
+        method: "session/update",
+        params: {
+          sessionId,
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "QUESTION_RESULT_RECORDED" },
+          },
+        },
+      });
+      send({ id: promptRequestId, result: { stopReason: "end_turn" } });
+      promptRequestId = null;
+    }
+  }
+});

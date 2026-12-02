@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { createGrokBuildProvider } from "../server/provider.ts";
 
-const FAKE_GROK = fileURLToPath(new URL("./fixtures/fake-grok.mjs", import.meta.url));
+const FAKE_GROK = fileURLToPath(new URL("./fixtures/fake-grok-cli.mjs", import.meta.url));
 
 /** An executable path the plugin resolves as a session would, with the mode the fake should play. */
 function fakeLaunch(mode, extraEnv = {}) {
@@ -67,7 +67,7 @@ test("inspect reports a binary that cannot answer as an error with the CLI's own
   await assert.rejects(
     provider.installation.inspect({ launch: fakeLaunch("version-broken"), signal: signal() }),
     (error) => {
-      assert.match(error.message, /fake-grok\.mjs --version/);
+      assert.match(error.message, /fake-grok-cli\.mjs --version/);
       // Paseo's own updater wording: "<command line> exited with code <code>".
       assert.match(error.message, /exited with code 139/);
       assert.match(error.message, /Segmentation fault/);
