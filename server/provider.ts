@@ -38,6 +38,16 @@ export function createGrokRetryTransformer(
   };
 }
 
+export function createRulesTransformer(): AcpTransformer {
+  return {
+    sessionOpen({ persistence, systemPrompt }) {
+      if (persistence) return {};
+      const rules = systemPrompt?.trim();
+      return rules ? { metadata: { rules } } : {};
+    },
+  };
+}
+
 export function createGrokBuildProvider(): ProviderRegistration {
   return {
     ...providerOptions,
@@ -74,6 +84,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
           command: bridge.command,
           transformers: [
             createGrokRetryTransformer(),
+            createRulesTransformer(),
             createUsageTransformer(tracker),
             plan.transformer,
             createToolDetailTransformer(),
