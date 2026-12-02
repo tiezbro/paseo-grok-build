@@ -315,11 +315,7 @@ export class GrokRewindSession {
       input.response.behavior !== "allow" ||
       (selectedAction !== undefined && selectedAction !== "rewind-overwrite")
     ) {
-      pending.publish({
-        type: "request.failed",
-        requestId: pending.input.requestId,
-        error: { message: "Rewind canceled; no files were changed." },
-      });
+      // Preview request already completed; cancel only dismisses confirmation.
       return true;
     }
     this.reverting = true;
@@ -389,6 +385,8 @@ export class GrokRewindSession {
         ],
       },
     });
+    // Paseo blocks agent.rewind until the provider revert request completes; preview must not change files.
+    publish({ type: "request.completed", requestId: input.requestId });
   }
 
   private async executeConfirmed(pending: ConflictConfirmation): Promise<void> {

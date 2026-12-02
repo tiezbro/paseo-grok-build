@@ -302,7 +302,7 @@ test("a conflict preview lists files and needs an explicit overwrite confirmatio
   assert.match(permission.request.description, /proof\.txt/);
   assert.equal(executedWithForce, false);
   assert.equal(events.some((event) => event.type === "request.failed"), false);
-  assert.equal(events.some((event) => event.type === "request.completed"), false);
+  assert.equal(events.filter((event) => event.type === "request.completed").length, 1);
 
   await permissionResponse(
     connection,
@@ -312,7 +312,7 @@ test("a conflict preview lists files and needs an explicit overwrite confirmatio
   );
   await settle();
   assert.equal(executedWithForce, true);
-  assert.equal(events.filter((event) => event.type === "request.completed").length, 1);
+  assert.equal(events.filter((event) => event.type === "request.completed").length, 2);
   assert.equal(calls.filter((call) => call.method === "_x.ai/rewind/execute").length, 3);
 });
 
