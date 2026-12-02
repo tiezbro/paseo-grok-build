@@ -1,8 +1,10 @@
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
+import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
 import { QUESTION_METHODS, questionCatalogCacheKey, wrapQuestionConnection } from "./questions.ts";
+import { GrokRetryProjector } from "./retry.ts";
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
@@ -15,6 +17,16 @@ const providerOptions = {
 
 export function startupFailureMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export function createGrokRetryTransformer(
+  projector = new GrokRetryProjector(),
+): AcpTransformer {
+  return {
+    notification({ method, params }, context) {
+      return projector.handle(context.sessionId, method, params);
+    },
+  };
 }
 
 export function createGrokBuildProvider(): ProviderRegistration {
@@ -37,7 +49,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
         const acp = runAcpProvider({
           ...providerOptions,
           command: bridge.command,
-          transformers: [createUsageTransformer(tracker)],
+          transformers: [createUsageTransformer(tracker), createGrokRetryTransformer()],
         });
         const launchEnv =
           request.launch?.env ??
