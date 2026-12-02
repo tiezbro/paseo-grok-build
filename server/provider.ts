@@ -6,6 +6,7 @@ import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
 import { createConfigErrorTransformer } from "./config-errors.ts";
+import { createGrokBuildInstallation } from "./installation.ts";
 import { attachPlanBridge, PLAN_METHODS } from "./plan-bridge.ts";
 import { QUESTION_METHODS, wrapQuestionConnection } from "./questions.ts";
 import { GrokRetryProjector } from "./retry.ts";
@@ -68,6 +69,9 @@ export function createGrokBuildProvider(): ProviderRegistration {
         )
         .digest("hex");
     },
+    // Paseo's standard Provider settings read the version, check for updates and run the CLI's own
+    // updater through this contract.
+    installation: createGrokBuildInstallation(),
     async connect(request) {
       const tracker = new GrokUsageTracker({
         command: request.launch?.command ?? COMMAND[0],
