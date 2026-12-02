@@ -1,5 +1,7 @@
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
+import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
+import { GrokRetryProjector } from "./retry.ts";
 
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
 
@@ -13,6 +15,16 @@ const providerOptions = {
 
 export function startupFailureMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export function createGrokRetryTransformer(
+  projector = new GrokRetryProjector(),
+): AcpTransformer {
+  return {
+    notification({ method, params }, context) {
+      return projector.handle(context.sessionId, method, params);
+    },
+  };
 }
 
 export function createGrokBuildProvider(): ProviderRegistration {
@@ -30,7 +42,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
       const provider = runAcpProvider({
         ...providerOptions,
         command: [...COMMAND],
-        transformers: [createUsageTransformer(tracker)],
+        transformers: [createGrokRetryTransformer(), createUsageTransformer(tracker)],
       });
       try {
         const connection = await provider.connect(request);
