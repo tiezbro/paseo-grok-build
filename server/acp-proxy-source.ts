@@ -13,20 +13,39 @@ const launch = JSON.parse(fs.readFileSync(launchPath, "utf8"));
 const methods = new Set(JSON.parse(fs.readFileSync(methodsPath, "utf8")));
 const proxyToken = randomUUID();
 const output = process.stdout;
+const STDERR_LIMIT = 16384;
+const STARTUP_FAILURE_WAIT_MS = 10000;
+const childStderr = { text: "", truncated: false };
+let initializeRequestId = undefined;
+let initializeSettled = false;
+let initializeFailureSent = false;
+let childExit = null;
+let childExitTimer = null;
 
 const child = spawn(launch.command, launch.args, {
   cwd: process.cwd(),
   env: process.env,
   stdio: ["pipe", "pipe", "pipe"],
 });
-child.stderr.on("data", function () {});
+child.stderr.setEncoding("utf8");
+child.stderr.on("data", function (chunk) {
+  // Keep draining to avoid backpressure, but only retain the startup window.
+  if (initializeSettled || initializeFailureSent) return;
+  childStderr.text += String(chunk);
+  if (childStderr.text.length > STDERR_LIMIT) {
+    childStderr.text = childStderr.text.slice(-STDERR_LIMIT);
+    childStderr.truncated = true;
+  }
+});
 child.stdin.on("error", function () {});
 child.stdout.on("error", function () {});
 child.on("error", function (error) {
-  process.stderr.write(
-    "grok acp proxy: " + (error && error.message ? error.message : String(error)) + "\n",
-  );
-  process.exit(1);
+  childExit = {
+    code: null,
+    signal: null,
+    error: error && error.message ? error.message : String(error),
+  };
+  settleStartupFailure();
 });
 
 let control = null;
@@ -129,6 +148,84 @@ function notify(sessionId, severity, title, description) {
     title: title,
     description: description,
   });
+}
+
+// The stderr above belongs only to this proxy's child. It is written only to
+// this connection's pending initialize response, never to a global last-error.
+// Obvious credentials are redacted before the error can enter task history.
+function redactCredentials(text) {
+  return text
+    .replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [redacted]")
+    .replace(
+      /((?:api[_-]?key|apikey|x-api-key|access[_-]?token|refresh[_-]?token|token|password|secret)\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/gi,
+      "$1[redacted]",
+    );
+}
+let exitStarted = false;
+function exitAfterChild() {
+  if (exitStarted) return;
+  exitStarted = true;
+  try {
+    if (control) control.end();
+  } catch (error) {
+    return;
+  }
+  process.exit(childExit && typeof childExit.code === "number" ? childExit.code : 1);
+}
+function sendInitializeFailure() {
+  if (initializeFailureSent || initializeSettled) return false;
+  if (initializeRequestId === undefined || childExit === null) return false;
+  initializeFailureSent = true;
+  if (childExitTimer !== null) {
+    clearTimeout(childExitTimer);
+    childExitTimer = null;
+  }
+  const stderr = redactCredentials(childStderr.text.trim());
+  const status = childExit.error
+    ? "spawn error: " + childExit.error
+    : childExit.signal
+      ? "signal " + childExit.signal
+      : "exit code " + (childExit.code === null || childExit.code === undefined ? "unknown" : childExit.code);
+  const detail = stderr
+    ? "\n" + (childStderr.truncated ? "[stderr truncated]\n" : "") + stderr
+    : "";
+  const message =
+    "ACP agent process exited before initialization completed (" + status + ")" + detail;
+  const finish = setTimeout(exitAfterChild, 5000);
+  try {
+    output.write(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: initializeRequestId,
+        error: { code: -32603, message: message },
+      }) + "\n",
+      function () {
+        clearTimeout(finish);
+        exitAfterChild();
+      },
+    );
+  } catch (error) {
+    clearTimeout(finish);
+    exitAfterChild();
+  }
+  return true;
+}
+function settleStartupFailure() {
+  if (initializeFailureSent) return;
+  if (initializeSettled) {
+    exitAfterChild();
+    return;
+  }
+  if (initializeRequestId !== undefined) {
+    sendInitializeFailure();
+    return;
+  }
+  if (childExitTimer === null) {
+    childExitTimer = setTimeout(function () {
+      childExitTimer = null;
+      if (!initializeFailureSent) exitAfterChild();
+    }, STARTUP_FAILURE_WAIT_MS);
+  }
 }
 
 let nativeSessionId = undefined;
@@ -270,6 +367,18 @@ createInterface({ input: child.stdout }).on("line", function (line) {
   if (!isRecord(message)) return;
   if (message.id !== undefined && !("method" in message)) {
     if (
+      initializeRequestId !== undefined &&
+      String(message.id) === String(initializeRequestId)
+    ) {
+      initializeSettled = true;
+      childStderr.text = "";
+      childStderr.truncated = false;
+      if (childExitTimer !== null) {
+        clearTimeout(childExitTimer);
+        childExitTimer = null;
+      }
+    }
+    if (
       newSessionRequestId !== undefined &&
       String(message.id) === String(newSessionRequestId)
     ) {
@@ -321,7 +430,17 @@ createInterface({ input: process.stdin }).on("line", function (line) {
     handleSyntheticResponse(message);
     return;
   }
-  if (message.method === "session/new") {
+  if (message.method === "initialize") {
+    if (message.id !== undefined && message.id !== null) {
+      if (initializeRequestId === undefined) {
+        initializeRequestId = message.id;
+        initializeSettled = false;
+      }
+      if (childExit !== null && String(message.id) === String(initializeRequestId)) {
+        if (sendInitializeFailure() || initializeFailureSent) return;
+      }
+    }
+  } else if (message.method === "session/new") {
     if (typeof message.id === "string" || typeof message.id === "number") {
       newSessionRequestId = message.id;
     }
@@ -332,15 +451,16 @@ createInterface({ input: process.stdin }).on("line", function (line) {
   writeAgent(rewriteSession(message));
 });
 
-child.on("close", function (code) {
-  try {
-    if (control) control.end();
-  } catch (error) {
-    return;
-  }
-  process.exit(code === null ? 1 : code);
+child.on("close", function (code, signal) {
+  childExit = {
+    code: code,
+    signal: signal,
+    error: childExit && childExit.error ? childExit.error : null,
+  };
+  settleStartupFailure();
 });
 process.stdin.on("end", function () {
   if (child.stdin.writable) child.stdin.end();
+  if (childExit !== null && !initializeFailureSent) exitAfterChild();
 });
 `;
