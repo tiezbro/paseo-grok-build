@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { AcpRequest, AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type {
   ProviderConnection,
@@ -15,8 +17,6 @@ const REVERT_CAPABILITIES = [
 const REWIND_METHOD = "_x.ai/rewind/execute";
 const REWIND_POINTS_METHOD = "_x.ai/rewind/points";
 const FORK_METHOD = "_x.ai/session/fork";
-const PENDING_CONFLICT_MS = 10 * 60_000;
-
 const REWIND_MODES = {
   conversation: "conversation_only",
   files: "files_only",
@@ -26,6 +26,7 @@ const REWIND_MODES = {
 type RevertScope = keyof typeof REWIND_MODES;
 type JsonRecord = Record<string, unknown>;
 type RevertInput = Extract<ProviderInput, { type: "session.revert" }>;
+type PermissionInput = Extract<ProviderInput, { type: "session.permission" }>;
 type OpenInput = Extract<ProviderInput, { type: "session.open" }>;
 type PromptInput = Extract<ProviderInput, { type: "session.prompt" }>;
 type UserMessageItem = Extract<ProviderTimelineItem, { type: "user_message" }>;
@@ -47,9 +48,12 @@ interface RewindResult {
 }
 
 interface ConflictConfirmation {
+  permissionId: string;
+  input: RevertInput;
+  publish: (event: ProviderEvent) => void;
   target: number;
   scope: RevertScope;
-  at: number;
+  files: Set<string>;
 }
 
 function record(value: unknown): JsonRecord | null {
@@ -151,11 +155,6 @@ function parseRewindResult(payload: unknown): RewindResult {
     conflictFiles,
     error: text(root.error),
   };
-}
-
-function conflictMessage(files: string[]): string {
-  const list = files.join(", ");
-  return `Grok found changes outside this session in ${list}. Rewind again to overwrite these files, or cancel to keep them.`;
 }
 
 export class GrokRewindSession {
@@ -260,6 +259,12 @@ export class GrokRewindSession {
       fail("A rewind is already running for this session.");
       return;
     }
+    if (this.pendingConfirmation) {
+      fail(
+        "A rewind confirmation is already waiting for this session. Respond to that confirmation or cancel it first.",
+      );
+      return;
+    }
     const token = parseRevertToken(input.token);
     if (!token) {
       fail("The selected message has no Grok rewind point.");
@@ -280,27 +285,12 @@ export class GrokRewindSession {
         complete();
         return;
       }
-      const pending = this.pendingConfirmation;
-      if (
-        pending &&
-        pending.target === target &&
-        pending.scope === input.scope &&
-        Date.now() - pending.at < PENDING_CONFLICT_MS
-      ) {
-        this.pendingConfirmation = undefined;
-        const result = await this.execute(target, input.scope, true);
-        this.assertExecuted(result);
-        complete();
-        return;
-      }
       const preview = await this.execute(target, input.scope, false);
       if (preview.conflictFiles.length > 0) {
-        this.pendingConfirmation = { target, scope: input.scope, at: Date.now() };
-        fail(conflictMessage(preview.conflictFiles));
+        this.askForConfirmation(input, publish, target, input.scope, preview.conflictFiles);
         return;
       }
       if (preview.error) throw new Error(preview.error);
-      this.pendingConfirmation = undefined;
       const result = await this.execute(target, input.scope, true);
       this.assertExecuted(result);
       complete();
@@ -308,6 +298,121 @@ export class GrokRewindSession {
       fail(error instanceof Error ? error.message : String(error));
     } finally {
       this.reverting = false;
+    }
+  }
+
+  respondToPermission(input: PermissionInput): boolean {
+    const pending = this.pendingConfirmation;
+    if (!pending || input.permissionId !== pending.permissionId) return false;
+    this.pendingConfirmation = undefined;
+    pending.publish({
+      type: "session.permission_resolved",
+      sessionId: this.id,
+      permissionId: pending.permissionId,
+    });
+    const selectedAction = input.response.selectedActionId;
+    if (
+      input.response.behavior !== "allow" ||
+      (selectedAction !== undefined && selectedAction !== "rewind-overwrite")
+    ) {
+      pending.publish({
+        type: "request.failed",
+        requestId: pending.input.requestId,
+        error: { message: "Rewind canceled; no files were changed." },
+      });
+      return true;
+    }
+    this.reverting = true;
+    void this.executeConfirmed(pending).finally(() => {
+      this.reverting = false;
+    });
+    return true;
+  }
+
+  failPendingConfirmation(message: string): void {
+    const pending = this.pendingConfirmation;
+    if (!pending) return;
+    this.pendingConfirmation = undefined;
+    pending.publish({
+      type: "session.permission_resolved",
+      sessionId: this.id,
+      permissionId: pending.permissionId,
+    });
+    pending.publish({
+      type: "request.failed",
+      requestId: pending.input.requestId,
+      error: { message },
+    });
+  }
+
+  private askForConfirmation(
+    input: RevertInput,
+    publish: (event: ProviderEvent) => void,
+    target: number,
+    scope: RevertScope,
+    files: string[],
+  ): void {
+    const permissionId = `rewind:${randomUUID()}`;
+    this.pendingConfirmation = {
+      permissionId,
+      input,
+      publish,
+      target,
+      scope,
+      files: new Set(files),
+    };
+    publish({
+      type: "session.permission",
+      sessionId: this.id,
+      request: {
+        id: permissionId,
+        name: "Rewind confirmation",
+        kind: "other",
+        title: "Rewind would overwrite files changed outside this session",
+        description: `Files: ${files.join(", ")}. Choose Overwrite and rewind to continue, or Cancel to keep them.`,
+        input: { files },
+        actions: [
+          {
+            id: "rewind-overwrite",
+            label: "Overwrite and rewind",
+            behavior: "allow",
+            variant: "danger",
+            intent: "implement",
+          },
+          {
+            id: "rewind-cancel",
+            label: "Cancel",
+            behavior: "deny",
+            variant: "secondary",
+            intent: "dismiss",
+          },
+        ],
+      },
+    });
+  }
+
+  private async executeConfirmed(pending: ConflictConfirmation): Promise<void> {
+    try {
+      const preview = await this.execute(pending.target, pending.scope, false);
+      const newFiles = preview.conflictFiles.filter((file) => !pending.files.has(file));
+      if (newFiles.length > 0) {
+        throw new Error(
+          `Files changed after confirmation: ${newFiles.join(", ")}. Start the rewind again to review the new conflict set.`,
+        );
+      }
+      const staleConflicts =
+        preview.conflictFiles.length > 0 &&
+        preview.conflictFiles.every((file) => pending.files.has(file));
+      if (preview.error && !staleConflicts) throw new Error(preview.error);
+      const result = await this.execute(pending.target, pending.scope, true);
+      this.assertExecuted(result);
+      pending.publish({ type: "request.completed", requestId: pending.input.requestId });
+    } catch (error) {
+      pending.publish({
+        type: "request.failed",
+        requestId: pending.input.requestId,
+        error: { message: error instanceof Error ? error.message : String(error) },
+      });
     }
   }
 
@@ -415,6 +520,7 @@ export function attachRewindEvents(connection: ProviderConnection): ProviderConn
     if (event.type === "session.closed") {
       touched.delete(event.sessionId);
       const session = liveSessions.get(event.sessionId);
+      session?.failPendingConfirmation("The session closed before the rewind was confirmed.");
       if (session?.nativeSessionId && liveSessionsByNative.get(session.nativeSessionId) === session) {
         liveSessionsByNative.delete(session.nativeSessionId);
       }
@@ -449,6 +555,10 @@ export function attachRewindEvents(connection: ProviderConnection): ProviderConn
         touched.add(input.sessionId);
         sessionFor(input.sessionId).notePrompt(input.prompt);
       }
+      if (input.type === "session.permission") {
+        const session = liveSessions.get(input.sessionId);
+        if (session?.respondToPermission(input)) return;
+      }
       if (input.type === "session.revert") {
         const session = liveSessions.get(input.sessionId);
         if (!session) {
@@ -472,6 +582,7 @@ export function attachRewindEvents(connection: ProviderConnection): ProviderConn
       unsubscribe();
       for (const sessionId of touched) {
         const session = liveSessions.get(sessionId);
+        session?.failPendingConfirmation("The Grok connection closed before the rewind was confirmed.");
         if (session?.nativeSessionId && liveSessionsByNative.get(session.nativeSessionId) === session) {
           liveSessionsByNative.delete(session.nativeSessionId);
         }

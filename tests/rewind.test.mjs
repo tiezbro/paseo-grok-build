@@ -39,7 +39,7 @@ function fakeConnection() {
 }
 
 async function settle() {
-  for (let index = 0; index < 5; index += 1) await new Promise(setImmediate);
+  for (let index = 0; index < 20; index += 1) await new Promise(setImmediate);
 }
 
 function openSession(fake, request, sessionId = "s1", nativeSessionId = "native-1") {
@@ -77,13 +77,28 @@ function userMessage(fake, text, clientMessageId) {
   });
 }
 
+let rewindRequestSeq = 0;
+
 function rewindRequest(connection, token, scope = "conversation") {
+  rewindRequestSeq += 1;
   return connection.send({
     type: "session.revert",
-    requestId: `rewind-${scope}`,
+    requestId: `rewind-${scope}-${rewindRequestSeq}`,
     sessionId: "s1",
     token,
     scope,
+  });
+}
+
+function permissionResponse(connection, permissionId, behavior, selectedActionId) {
+  return connection.send({
+    type: "session.permission",
+    sessionId: "s1",
+    permissionId,
+    response:
+      selectedActionId !== undefined
+        ? { behavior, selectedActionId }
+        : { behavior },
   });
 }
 
@@ -257,7 +272,7 @@ test("a clean file preview executes immediately", async () => {
   assert.equal(events.some((event) => event.type === "request.completed"), true);
 });
 
-test("a conflict preview lists files, changes nothing and needs an explicit second request", async () => {
+test("a conflict preview lists files and needs an explicit overwrite confirmation", async () => {
   let executedWithForce = false;
   const calls = [];
   const request = async (method, params) => {
@@ -282,19 +297,26 @@ test("a conflict preview lists files, changes nothing and needs an explicit seco
   await rewindRequest(connection, { promptIndex: 0, preview: "first prompt" }, "both");
   await settle();
 
-  const failed = events.find((event) => event.type === "request.failed");
-  assert.match(failed.error.message, /proof\.txt/);
-  assert.match(failed.error.message, /Rewind again to overwrite/);
+  const permission = events.find((event) => event.type === "session.permission");
+  assert.ok(permission);
+  assert.match(permission.request.description, /proof\.txt/);
   assert.equal(executedWithForce, false);
+  assert.equal(events.some((event) => event.type === "request.failed"), false);
+  assert.equal(events.some((event) => event.type === "request.completed"), false);
 
-  await rewindRequest(connection, { promptIndex: 0, preview: "first prompt" }, "both");
+  await permissionResponse(
+    connection,
+    permission.request.id,
+    "allow",
+    "rewind-overwrite",
+  );
   await settle();
   assert.equal(executedWithForce, true);
   assert.equal(events.filter((event) => event.type === "request.completed").length, 1);
-  assert.equal(calls.filter((call) => call.method === "_x.ai/rewind/execute").length, 2);
+  assert.equal(calls.filter((call) => call.method === "_x.ai/rewind/execute").length, 3);
 });
 
-test("an unconfirmed conflict is not retried by another scope", async () => {
+test("a pending conflict blocks another rewind until it is resolved", async () => {
   let forced = 0;
   const request = async (method, params) => {
     if (method === "_x.ai/rewind/points") return POINTS;
@@ -310,7 +332,7 @@ test("an unconfirmed conflict is not retried by another scope", async () => {
     };
   };
   const fake = fakeConnection();
-  const { connection } = openSession(fake, request);
+  const { connection, events } = openSession(fake, request);
   await prompt(connection, "first prompt", "m1");
   userMessage(fake, "first prompt", "m1");
   await rewindRequest(connection, { promptIndex: 0, preview: "first prompt" }, "files");
@@ -318,6 +340,10 @@ test("an unconfirmed conflict is not retried by another scope", async () => {
   await rewindRequest(connection, { promptIndex: 0, preview: "first prompt" }, "both");
   await settle();
   assert.equal(forced, 0);
+  const blocked = events.find(
+    (event) => event.type === "request.failed" && /confirmation is already waiting/.test(event.error.message),
+  );
+  assert.ok(blocked);
 });
 
 test("an invalid token fails without calling Grok", async () => {
