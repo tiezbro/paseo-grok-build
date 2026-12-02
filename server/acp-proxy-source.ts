@@ -16,7 +16,7 @@ const output = process.stdout;
 
 const child = spawn(launch.command, launch.args, {
   cwd: process.cwd(),
-  env: Object.assign({}, launch.env, process.env),
+  env: process.env,
   stdio: ["pipe", "pipe", "pipe"],
 });
 child.stderr.on("data", function () {});

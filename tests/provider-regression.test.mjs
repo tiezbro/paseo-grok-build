@@ -26,12 +26,13 @@ function waitFor(events, predicate, timeoutMs = 10000) {
   });
 }
 
-async function connect(dir, label) {
+async function connect(dir, label, extraEnv = {}) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([, value]) => typeof value === "string"),
   );
   env.FAKE_GROK_LOG = join(dir, `${label}.ndjson`);
   env.FAKE_GROK_ENV_DUMP = join(dir, "envdump");
+  Object.assign(env, extraEnv);
   const provider = createGrokBuildProvider();
   const connection = await provider.connect({
     versions: [1],
@@ -92,12 +93,18 @@ test("runs the real command behind a launch wrap", async () => {
   mkdirSync(project);
   const wrap = join(dir, "wrap.sh");
   const wrapLog = join(dir, "wrap.log");
-  writeFileSync(wrap, `#!/bin/sh\nprintf '%s\\n' "$*" >> "$WRAP_LOG"\nexec "$@"\n`, {
-    mode: 0o755,
-  });
+  writeFileSync(
+    wrap,
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> "$WRAP_LOG"\nexport PGB_WRAP=wrapped\nunset PGB_ONLY_PROVIDER\nexec "$@"\n`,
+    { mode: 0o755 },
+  );
   chmodSync(wrap, 0o755);
 
-  const { connection, events } = await connect(dir, "wrap");
+  const { connection, events } = await connect(dir, "wrap", {
+    PGB_ORDER: "provider",
+    PGB_ONLY_PROVIDER: "provider-only",
+    PGB_CLEARED: "provider",
+  });
   try {
     await connection.send({
       type: "session.open",
@@ -105,7 +112,11 @@ test("runs the real command behind a launch wrap", async () => {
       sessionId: "paseo-session-wrap",
       config: {
         cwd: project,
-        env: { WRAP_LOG: wrapLog },
+        env: {
+          WRAP_LOG: wrapLog,
+          PGB_ORDER: "session",
+          PGB_CLEARED: "",
+        },
         mcpServers: {},
         settings: {},
         persist: false,
@@ -121,6 +132,16 @@ test("runs the real command behind a launch wrap", async () => {
     ]);
     assert.equal(outcome.type, "session.ready");
     assert.match(readFileSync(wrapLog, "utf8"), /proxy\.cjs/);
+    const dumps = readdirSync(dir)
+      .filter((file) => file.startsWith("envdump."))
+      .map((file) => JSON.parse(readFileSync(join(dir, file), "utf8")))
+      .filter((dump) => dump.__cwd === project);
+    assert.equal(dumps.length, 1);
+    const dump = dumps[0];
+    assert.equal(dump.PGB_ORDER, "session");
+    assert.equal(dump.PGB_CLEARED, "");
+    assert.equal(dump.PGB_WRAP, "wrapped");
+    assert.equal(dump.PGB_ONLY_PROVIDER, undefined);
   } finally {
     await connection.close();
   }

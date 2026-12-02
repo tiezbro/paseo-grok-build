@@ -56,6 +56,7 @@ function emitHandlers<T>(handlers: Set<Handler<T>>, value: T): void {
 export interface AcpLaunchBridge {
   readonly launchWrap: true;
   readonly command: [string, ...string[]];
+  providerLaunch(env: Record<string, string>): ProviderLaunch;
   onVendorRequest(handler: Handler<VendorRequest>): () => void;
   onResponse(handler: (vendorId: string, message: AcpStreamMessage) => void): () => void;
   onNotification(handler: Handler<VendorNotification>): () => void;
@@ -212,11 +213,8 @@ export async function createAcpLaunchBridge(options: {
   const launchPath = join(directory, "launch.json");
   const methodsPath = join(directory, "methods.json");
   const proxyPath = join(directory, "proxy.cjs");
-  writeFileSync(launchPath, JSON.stringify(options.launch ?? fallbackLaunch()), {
-    mode: 0o600,
-  });
-  writeFileSync(methodsPath, JSON.stringify([...options.methods]), { mode: 0o600 });
-  writeFileSync(proxyPath, ACP_PROXY_SOURCE, { mode: 0o600 });
+  const native = options.launch ?? fallbackLaunch();
+  const launchDescription = { command: native.command, args: [...native.args] };
   const controlPath =
     process.platform === "win32"
       ? `\\\\.\\pipe\\paseo-grok-bridge-${randomUUID()}`
@@ -283,9 +281,15 @@ export async function createAcpLaunchBridge(options: {
       emitHandlers(state.handlers.closed, vendorId);
     }
   };
+  let started: BridgeControl | undefined;
   try {
-    state.control = await BridgeControl.start(controlPath, handleControlMessage, handleProxyGone);
+    writeFileSync(launchPath, JSON.stringify(launchDescription), { mode: 0o600 });
+    writeFileSync(methodsPath, JSON.stringify([...options.methods]), { mode: 0o600 });
+    writeFileSync(proxyPath, ACP_PROXY_SOURCE, { mode: 0o600 });
+    started = await BridgeControl.start(controlPath, handleControlMessage, handleProxyGone);
+    state.control = started;
   } catch (error) {
+    await started?.close().catch(() => undefined);
     await rm(directory, { recursive: true, force: true });
     throw error;
   }
@@ -293,6 +297,9 @@ export async function createAcpLaunchBridge(options: {
   return {
     launchWrap: true,
     command: [process.execPath, proxyPath, controlPath, launchPath, methodsPath],
+    providerLaunch(env) {
+      return { command: process.execPath, args: [proxyPath, controlPath, launchPath, methodsPath], env };
+    },
     onVendorRequest(handler) {
       return addHandler(state.handlers.vendor, handler);
     },

@@ -39,7 +39,15 @@ export function createGrokBuildProvider(): ProviderRegistration {
           command: bridge.command,
           transformers: [createUsageTransformer(tracker)],
         });
-        const connection = await acp.connect({ ...request, launch: undefined });
+        const launchEnv =
+          request.launch?.env ??
+          (Object.fromEntries(
+            Object.entries(process.env).filter(([, value]) => typeof value === "string"),
+          ) as Record<string, string>);
+        const connection = await acp.connect({
+          ...request,
+          launch: bridge.providerLaunch(launchEnv),
+        });
         const wrapped = wrapQuestionConnection(
           attachUsageEvents(connection, tracker),
           bridge,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync as makeTemp } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -38,6 +39,9 @@ test("rewrites the current-session sentinel and forwards mode notifications", as
     launch: { command: process.execPath, args: [FIXTURE], env },
     methods: [],
   });
+  const launchDescription = JSON.parse(readFileSync(bridge.command[3], "utf8"));
+  assert.deepEqual(launchDescription, { command: process.execPath, args: [FIXTURE] });
+  assert.equal(JSON.stringify(launchDescription).includes("FAKE_GROK_LOG"), false);
   const notifications = [];
   bridge.onNotification((notification) => notifications.push(notification));
   const child = spawn(bridge.command[0], bridge.command.slice(1), {
@@ -83,3 +87,42 @@ test("rewrites the current-session sentinel and forwards mode notifications", as
     await bridge.close();
   }
 });
+
+test(
+  "cleans its temporary directory when a setup write fails",
+  { skip: process.platform === "win32" },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), "grok-bridge-cleanup-"));
+    const bridgeUrl = new URL("../server/acp-launch-bridge.ts", import.meta.url).href;
+    const script = join(root, "fail.mjs");
+    writeFileSync(
+      script,
+      `import { createAcpLaunchBridge } from ${JSON.stringify(bridgeUrl)};\n` +
+        `process.env.TMPDIR = ${JSON.stringify(root)};\n` +
+        "try {\n" +
+        '  await createAcpLaunchBridge({ launch: { command: "grok", args: [], env: {} }, methods: [] });\n' +
+        "  process.exit(2);\n" +
+        "} catch {\n" +
+        "  process.exit(0);\n" +
+        "}\n",
+    );
+    try {
+      const child = spawn(
+        "bash",
+        [
+          "-c",
+          `ulimit -f 1; exec ${JSON.stringify(process.execPath)} --experimental-strip-types ${JSON.stringify(script)}`,
+        ],
+        { env: { ...process.env, TMPDIR: root }, stdio: "ignore" },
+      );
+      const code = await new Promise((resolve) => child.once("exit", (value) => resolve(value)));
+      assert.equal(code, 0);
+      assert.deepEqual(
+        readdirSync(root).filter((name) => name.startsWith("paseo-grok-bridge-")),
+        [],
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
