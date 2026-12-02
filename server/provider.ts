@@ -2,6 +2,7 @@ import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
+import { createToolDetailTransformer } from "./tool-detail.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
 
@@ -30,7 +31,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
       const provider = runAcpProvider({
         ...providerOptions,
         command: [...COMMAND],
-        transformers: [createUsageTransformer(tracker)],
+        transformers: [createUsageTransformer(tracker), createToolDetailTransformer()],
       });
       try {
         const connection = await provider.connect(request);
