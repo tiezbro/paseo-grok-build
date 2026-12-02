@@ -5,10 +5,12 @@ import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
+import { createConfigErrorTransformer } from "./config-errors.ts";
 import { attachPlanBridge, PLAN_METHODS } from "./plan-bridge.ts";
 import { QUESTION_METHODS, wrapQuestionConnection } from "./questions.ts";
 import { GrokRetryProjector } from "./retry.ts";
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
+import { createToolDetailTransformer } from "./tool-detail.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
 
@@ -18,6 +20,8 @@ const providerOptions = {
   id: "grok-build",
   label: "Grok Build",
   description: "The official Grok Build CLI through its native ACP stdio server",
+  // Grok reports reasoning_effort options for the selected model only.
+  acpOptions: { perModelThinkingOptions: true },
 } as const;
 
 export function startupFailureMessage(error: unknown): string {
@@ -30,6 +34,16 @@ export function createGrokRetryTransformer(
   return {
     notification({ method, params }, context) {
       return projector.handle(context.sessionId, method, params);
+    },
+  };
+}
+
+export function createRulesTransformer(): AcpTransformer {
+  return {
+    sessionOpen({ persistence, systemPrompt }) {
+      if (persistence) return {};
+      const rules = systemPrompt?.trim();
+      return rules ? { metadata: { rules } } : {};
     },
   };
 }
@@ -70,8 +84,11 @@ export function createGrokBuildProvider(): ProviderRegistration {
           command: bridge.command,
           transformers: [
             createGrokRetryTransformer(),
+            createRulesTransformer(),
             createUsageTransformer(tracker),
             plan.transformer,
+            createToolDetailTransformer(),
+            createConfigErrorTransformer(),
           ],
         });
         const launchEnv =
