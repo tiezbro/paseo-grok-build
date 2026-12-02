@@ -10,8 +10,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "allowImportingTsExtensions": true
+    "allowSyntheticDefaultImports": true
   },
-  "include": ["index.server.ts", "server/**/*.ts"]
+  "include": ["index.server.ts", "server/**/*.ts", "shared/**/*.ts"]
 }

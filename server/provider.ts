@@ -10,6 +10,7 @@ import { createGrokBuildInstallation } from "./installation.ts";
 import { attachMcpBridge, MCP_METHODS } from "./mcp.ts";
 import { attachPlanBridge, PLAN_METHODS } from "./plan-bridge.ts";
 import { QUESTION_METHODS, wrapQuestionConnection } from "./questions.ts";
+import { attachRewindEvents, createRewindTransformer } from "./rewind.ts";
 import { GrokRetryProjector } from "./retry.ts";
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
 import { createToolDetailTransformer } from "./tool-detail.ts";
@@ -92,6 +93,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
             createGrokRetryTransformer(),
             createRulesTransformer(),
             createUsageTransformer(tracker),
+            createRewindTransformer(),
             plan.transformer,
             mcp.transformer,
             createToolDetailTransformer(),
@@ -108,7 +110,8 @@ export function createGrokBuildProvider(): ProviderRegistration {
           launch: bridge.providerLaunch(launchEnv),
         });
         const withUsage = attachUsageEvents(connection, tracker);
-        const withQuestions = wrapQuestionConnection(withUsage, bridge);
+        const withRewind = attachRewindEvents(withUsage);
+        const withQuestions = wrapQuestionConnection(withRewind, bridge);
         const withMcp = mcp.wrap(withQuestions);
         const wrapped = plan.wrap(withMcp);
         return {
