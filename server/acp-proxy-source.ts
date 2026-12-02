@@ -1,0 +1,338 @@
+export const ACP_PROXY_SOURCE = String.raw`"use strict";
+const { spawn } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
+const fs = require("node:fs");
+const net = require("node:net");
+const { createInterface } = require("node:readline");
+
+const CURRENT_SESSION_ID = "__paseo_current_session__";
+const controlPath = process.argv[2];
+const launchPath = process.argv[3];
+const methodsPath = process.argv[4];
+const launch = JSON.parse(fs.readFileSync(launchPath, "utf8"));
+const methods = new Set(JSON.parse(fs.readFileSync(methodsPath, "utf8")));
+const proxyToken = randomUUID();
+const output = process.stdout;
+
+const child = spawn(launch.command, launch.args, {
+  cwd: process.cwd(),
+  env: process.env,
+  stdio: ["pipe", "pipe", "pipe"],
+});
+child.stderr.on("data", function () {});
+child.stdin.on("error", function () {});
+child.stdout.on("error", function () {});
+child.on("error", function (error) {
+  process.stderr.write(
+    "grok acp proxy: " + (error && error.message ? error.message : String(error)) + "\n",
+  );
+  process.exit(1);
+});
+
+let control = null;
+let controlReady = false;
+let controlBuffer = "";
+const controlQueue = [];
+function sendControl(message) {
+  if (control && controlReady) {
+    try {
+      control.write(JSON.stringify(message) + "\n");
+      return true;
+    } catch (error) {
+      controlReady = false;
+    }
+  }
+  controlQueue.push(message);
+  return false;
+}
+function flushControl() {
+  while (controlQueue.length > 0 && control && controlReady) {
+    const next = controlQueue.shift();
+    try {
+      control.write(JSON.stringify(next) + "\n");
+    } catch (error) {
+      controlReady = false;
+      controlQueue.unshift(next);
+    }
+  }
+}
+try {
+  control = net.connect(controlPath);
+  control.setEncoding("utf8");
+  control.on("connect", function () {
+    controlReady = true;
+    try {
+      control.write(
+        JSON.stringify({ type: "hello", proxyToken: proxyToken, pid: process.pid }) + "\n",
+      );
+    } catch (error) {
+      controlReady = false;
+    }
+    flushControl();
+  });
+  control.on("data", function (chunk) {
+    controlBuffer += chunk;
+    let index = controlBuffer.indexOf("\n");
+    while (index >= 0) {
+      const line = controlBuffer.slice(0, index);
+      controlBuffer = controlBuffer.slice(index + 1);
+      if (line.trim()) {
+        let message = null;
+        try {
+          message = JSON.parse(line);
+        } catch (error) {
+          message = null;
+        }
+        if (message) handleControl(message);
+      }
+      index = controlBuffer.indexOf("\n");
+    }
+  });
+  control.on("error", function () {
+    controlReady = false;
+  });
+  control.on("close", function () {
+    controlReady = false;
+  });
+} catch (error) {
+  control = null;
+}
+
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function readString(value) {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+function writeAgent(message) {
+  if (!child.stdin.writable) return false;
+  try {
+    child.stdin.write(JSON.stringify(message) + "\n");
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+function writePaseo(message) {
+  try {
+    output.write(JSON.stringify(message) + "\n");
+  } catch (error) {
+    return;
+  }
+}
+function notify(sessionId, severity, title, description) {
+  sendControl({
+    type: "notice",
+    proxyToken: proxyToken,
+    sessionId: sessionId,
+    severity: severity,
+    title: title,
+    description: description,
+  });
+}
+
+let nativeSessionId = undefined;
+let newSessionRequestId = undefined;
+let vendorSequence = 0;
+const pendingByVendor = new Map();
+const pendingBySynthetic = new Map();
+
+function vendorIdFor() {
+  vendorSequence += 1;
+  return "grok-vendor-" + proxyToken + "-" + String(vendorSequence);
+}
+function clearFallback(pending) {
+  if (pending.fallback) {
+    clearTimeout(pending.fallback);
+    pending.fallback = null;
+  }
+}
+function handleVendorRequest(message) {
+  const vendorId = vendorIdFor();
+  const pending = {
+    vendorId: vendorId,
+    nativeRequestId: message.id,
+    nativeSessionId: nativeSessionId,
+    syntheticId: undefined,
+    state: "pending",
+    fallback: null,
+  };
+  pendingByVendor.set(vendorId, pending);
+  sendControl({
+    type: "vendor",
+    proxyToken: proxyToken,
+    vendorId: vendorId,
+    method: message.method,
+    params: message.params,
+    nativeSessionId: nativeSessionId,
+  });
+}
+function handleControl(message) {
+  if (!isRecord(message)) return;
+  if (message.type === "show") {
+    const pending = pendingByVendor.get(message.vendorId);
+    if (!pending || pending.state !== "pending" || !isRecord(message.message)) return;
+    const synthetic = message.message;
+    const syntheticKey = String(synthetic.id);
+    pending.syntheticId = synthetic.id;
+    pendingBySynthetic.set(syntheticKey, pending.vendorId);
+    writePaseo(synthetic);
+    return;
+  }
+  if (message.type === "answer") {
+    const pending = pendingByVendor.get(message.vendorId);
+    if (!pending || pending.state !== "pending") return;
+    clearFallback(pending);
+    pending.state = "answered";
+    pendingByVendor.delete(message.vendorId);
+    if (message.error) {
+      writeAgent({ jsonrpc: "2.0", id: pending.nativeRequestId, error: message.error });
+    } else {
+      writeAgent({ jsonrpc: "2.0", id: pending.nativeRequestId, result: message.result });
+    }
+    return;
+  }
+  if (message.type === "expire") {
+    const pending = pendingByVendor.get(message.vendorId);
+    if (!pending || pending.state !== "pending") return;
+    clearFallback(pending);
+    pending.state = "expired";
+    pendingByVendor.delete(message.vendorId);
+    writeAgent({
+      jsonrpc: "2.0",
+      id: pending.nativeRequestId,
+      error: {
+        code: -32603,
+        message: readString(message.reason) || "Vendor request was not delivered.",
+      },
+    });
+  }
+}
+function handleSyntheticResponse(message) {
+  const syntheticKey = String(message.id);
+  const vendorId = pendingBySynthetic.get(syntheticKey);
+  if (!vendorId) return false;
+  pendingBySynthetic.delete(syntheticKey);
+  const pending = pendingByVendor.get(vendorId);
+  if (pending) {
+    sendControl({
+      type: "response",
+      proxyToken: proxyToken,
+      vendorId: vendorId,
+      message: message,
+    });
+    if (pending.state === "pending") {
+      pending.fallback = setTimeout(function () {
+        if (pending.state !== "pending") return;
+        pending.state = "expired";
+        pendingByVendor.delete(vendorId);
+        writeAgent({
+          jsonrpc: "2.0",
+          id: pending.nativeRequestId,
+          error: { code: -32603, message: "Vendor request was not answered." },
+        });
+        notify(
+          pending.nativeSessionId,
+          "warning",
+          "Grok request not delivered",
+          "The turn ended before the request was answered.",
+        );
+      }, 1000);
+      pending.fallback.unref();
+    }
+  }
+  return true;
+}
+function rewriteSession(message) {
+  if (!isRecord(message.params)) return message;
+  if (message.params.sessionId !== CURRENT_SESSION_ID) return message;
+  if (!nativeSessionId) return message;
+  return Object.assign({}, message, {
+    params: Object.assign({}, message.params, { sessionId: nativeSessionId }),
+  });
+}
+
+createInterface({ input: child.stdout }).on("line", function (line) {
+  let message = null;
+  try {
+    message = JSON.parse(line);
+  } catch (error) {
+    return;
+  }
+  if (!isRecord(message)) return;
+  if (message.id !== undefined && !("method" in message)) {
+    if (
+      newSessionRequestId !== undefined &&
+      String(message.id) === String(newSessionRequestId)
+    ) {
+      const sessionId = isRecord(message.result) ? readString(message.result.sessionId) : undefined;
+      if (sessionId) nativeSessionId = sessionId;
+      newSessionRequestId = undefined;
+    }
+  }
+  if (
+    typeof message.method === "string" &&
+    methods.has(message.method) &&
+    message.id !== undefined &&
+    message.id !== null
+  ) {
+    handleVendorRequest(message);
+    return;
+  }
+  if (message.method === "session/update" && isRecord(message.params)) {
+    const update = message.params.update;
+    if (
+      isRecord(update) &&
+      update.sessionUpdate === "current_mode_update"
+    ) {
+      sendControl({
+        type: "notification",
+        proxyToken: proxyToken,
+        method: message.method,
+        params: message.params,
+        nativeSessionId: nativeSessionId,
+      });
+    }
+  }
+  writePaseo(message);
+});
+
+createInterface({ input: process.stdin }).on("line", function (line) {
+  let message = null;
+  try {
+    message = JSON.parse(line);
+  } catch (error) {
+    return;
+  }
+  if (!isRecord(message)) return;
+  if (
+    message.id !== undefined &&
+    !("method" in message) &&
+    pendingBySynthetic.has(String(message.id))
+  ) {
+    handleSyntheticResponse(message);
+    return;
+  }
+  if (message.method === "session/new") {
+    if (typeof message.id === "string" || typeof message.id === "number") {
+      newSessionRequestId = message.id;
+    }
+  } else if (message.method === "session/load") {
+    const sessionId = isRecord(message.params) ? readString(message.params.sessionId) : undefined;
+    if (sessionId) nativeSessionId = sessionId;
+  }
+  writeAgent(rewriteSession(message));
+});
+
+child.on("close", function (code) {
+  try {
+    if (control) control.end();
+  } catch (error) {
+    return;
+  }
+  process.exit(code === null ? 1 : code);
+});
+process.stdin.on("end", function () {
+  if (child.stdin.writable) child.stdin.end();
+});
+`;
