@@ -24,6 +24,6 @@ Paseo reads Grok's ACP session commands and lists them in the composer: `compact
 
 On Paseo 0.18.1, **Settings → Chat & panes → Default send** chooses what Enter does while an agent runs: Interrupt, Steer (the default), or Queue. With Queue, follow-ups wait in the composer; each queued row can be edited or sent now, and the queue drains in order after the turn ends. Send now sends at once and replaces the running turn.
 
-The official TUI also has commands that are not ACP session commands, including `/btw` (side question), `/copy`, `/import-claude`, and `/share`. Paseo's chat composer does not expose them. `/btw` typed in Paseo is sent to the model as ordinary text, so it does not create an isolated side question; run the official TUI in a Paseo terminal when you need the native side panel. `/copy` and `/import-claude` are verified on Grok 1.0.97; `/share` depends on the account and team retention policy. Session export is deferred.
+The official TUI also has commands that are not ACP session commands, including `/btw` (side question), `/copy`, `/import-claude`, and `/share`. Paseo's chat composer does not expose them. `/btw` typed in Paseo is sent to the model as ordinary text, so it does not create an isolated side question; run the official TUI in a Paseo terminal when you need the native side panel. `/copy` and `/import-claude` are verified on Grok 1.0.97; `/share` depends on the account and team retention policy.
 
 [Apache License 2.0](LICENSE). This independent project is not affiliated with xAI or Paseo.
