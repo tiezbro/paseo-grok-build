@@ -54,6 +54,10 @@ export type FileRewindPreviewKind = "conflicts" | "ready" | "failed";
 const PREVIEW_INCOMPLETE_ERROR =
   "Grok did not complete the rewind preview. No files were changed. Try again.";
 
+/** Grok 1.0.97 may attach this alongside `conflicts` on a normal conflict preview (not a hard failure). */
+const CONFLICT_PREVIEW_ERROR =
+  /external modification|confirm to revert|overwrite|modified_externally/i;
+
 interface ConflictConfirmation {
   permissionId: string;
   input: RevertInput;
@@ -187,11 +191,14 @@ export function interpretFileRewindPreview(preview: RewindResult):
   if (preview.conflictFiles.length > 0) {
     return { kind: "conflicts", files: preview.conflictFiles };
   }
+  // Grok may attach informational error text alongside conflicts (handled above). Any other
+  // non-empty error means the preview is not safe to force — even with clean_files shapes.
+  if (preview.error) return { kind: "failed", message: preview.error };
   if (preview.success) return { kind: "ready" };
   if (preview.cleanFiles.length > 0 || preview.revertedFiles.length > 0) return { kind: "ready" };
   return {
     kind: "failed",
-    message: preview.error ?? PREVIEW_INCOMPLETE_ERROR,
+    message: PREVIEW_INCOMPLETE_ERROR,
   };
 }
 
@@ -439,6 +446,9 @@ export class GrokRewindSession {
           throw new Error(
             `Files changed after confirmation: ${newFiles.join(", ")}. Start the rewind again to review the new conflict set.`,
           );
+        }
+        if (preview.error && !CONFLICT_PREVIEW_ERROR.test(preview.error)) {
+          throw new Error(preview.error);
         }
       }
       const result = await this.execute(pending.target, pending.scope, true);

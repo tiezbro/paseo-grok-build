@@ -81,21 +81,21 @@ function userMessage(fake, text, clientMessageId, sessionId = "s1") {
 
 let rewindRequestSeq = 0;
 
-function rewindRequest(connection, token, scope = "conversation") {
+function rewindRequest(connection, token, scope = "conversation", sessionId = "s1") {
   rewindRequestSeq += 1;
   return connection.send({
     type: "session.revert",
     requestId: `rewind-${scope}-${rewindRequestSeq}`,
-    sessionId: "s1",
+    sessionId,
     token,
     scope,
   });
 }
 
-function permissionResponse(connection, permissionId, behavior, selectedActionId) {
+function permissionResponse(connection, permissionId, behavior, selectedActionId, sessionId = "s1") {
   return connection.send({
     type: "session.permission",
-    sessionId: "s1",
+    sessionId,
     permissionId,
     response:
       selectedActionId !== undefined
@@ -136,6 +136,76 @@ test("interpretFileRewindPreview treats Grok clean_files preview as ready", () =
     ),
     { kind: "ready" },
   );
+});
+
+test("interpretFileRewindPreview treats clean_files with error as preflight failure", () => {
+  assert.deepEqual(
+    interpretFileRewindPreview(
+      parseRewindResult({
+        success: false,
+        conflicts: [],
+        clean_files: ["proof.txt"],
+        error: "preview interrupted",
+      }),
+    ),
+    { kind: "failed", message: "preview interrupted" },
+  );
+});
+
+test("interpretFileRewindPreview keeps conflicts when error is informational", () => {
+  assert.deepEqual(
+    interpretFileRewindPreview(
+      parseRewindResult({
+        success: false,
+        conflicts: [{ path: "proof.txt" }],
+        error: "External modifications detected. Confirm to revert anyway.",
+      }),
+    ),
+    { kind: "conflicts", files: ["proof.txt"] },
+  );
+});
+
+test("confirm path rejects stale conflicts with a new error on re-preview", async () => {
+  let pass = 0;
+  let forced = 0;
+  const request = async (method, params) => {
+    if (method === "_x.ai/rewind/points") return POINTS;
+    if (params.force) {
+      forced += 1;
+      return { success: true, conflicts: [] };
+    }
+    pass += 1;
+    if (pass === 1) {
+      return {
+        success: false,
+        conflicts: [{ path: "proof.txt", conflict_type: "modified_externally" }],
+        error: "External modifications detected.",
+      };
+    }
+    return {
+      success: false,
+      conflicts: [{ path: "proof.txt", conflict_type: "modified_externally" }],
+      clean_files: [],
+      error: "disk full",
+    };
+  };
+  const sessionId = "confirm-repreview-error";
+  const fake = fakeConnection();
+  const { connection, events } = openSession(fake, request, sessionId);
+  await prompt(connection, "first prompt", "m1", sessionId);
+  userMessage(fake, "first prompt", "m1", sessionId);
+  await rewindRequest(connection, { promptIndex: 0, preview: "first prompt" }, "files", sessionId);
+  await settle();
+  const permission = events.find((event) => event.type === "session.permission");
+  await permissionResponse(connection, permission.request.id, "allow", "rewind-overwrite", sessionId);
+  await settle();
+  assert.equal(
+    events.some(
+      (event) => event.type === "request.failed" && /disk full/i.test(event.error?.message ?? ""),
+    ),
+    true,
+  );
+  assert.equal(forced, 0);
 });
 
 test("a failed preview with no conflicts never calls force execute", async () => {
@@ -360,6 +430,7 @@ test("a clean file preview executes immediately", async () => {
 
 test("a conflict preview lists files and needs an explicit overwrite confirmation", async () => {
   let executedWithForce = false;
+  let previewPass = 0;
   const calls = [];
   const request = async (method, params) => {
     calls.push({ method, params });
@@ -368,12 +439,22 @@ test("a conflict preview lists files and needs an explicit overwrite confirmatio
       executedWithForce = true;
       return { success: true, reverted_files: ["proof.txt"], clean_files: [], conflicts: [] };
     }
+    previewPass += 1;
+    if (previewPass === 1) {
+      return {
+        success: false,
+        reverted_files: [],
+        clean_files: [],
+        conflicts: [{ path: "proof.txt", conflict_type: "modified_externally" }],
+        error: "External modifications detected. Confirm to revert anyway.",
+      };
+    }
     return {
       success: false,
       reverted_files: [],
-      clean_files: [],
-      conflicts: [{ path: "proof.txt", conflict_type: "modified_externally" }],
-      error: "External modifications detected. Confirm to revert anyway.",
+      clean_files: ["proof.txt"],
+      conflicts: [],
+      error: null,
     };
   };
   const fake = fakeConnection();
