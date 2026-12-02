@@ -206,3 +206,17 @@ test("update settles as failed when the daemon stops waiting for it", async () =
   assert.equal(result.status, "failed");
   assert.ok(Date.now() - started < 5_000, "the update does not outlive the daemon");
 });
+
+test("update reports the cause, not the remedy the CLI prints last", async () => {
+  const provider = createGrokBuildProvider();
+
+  const result = await provider.installation.update({
+    launch: fakeLaunch("update-fail-with-remedy"),
+    signal: signal(),
+    report: () => {},
+  });
+
+  assert.equal(result.status, "failed");
+  assert.match(result.message, /exited with code 1: Error: Auto-update failed: permission denied/);
+  assert.doesNotMatch(result.message, /curl -fsSL/);
+});

@@ -79,6 +79,14 @@ if (args[0] === "update" && args[1] === "--check" && args.length === (json ? 3 :
 if (args.length === 1 && args[0] === "update") {
   if (mode === "update-ok") finish("Downloading Grok 1.2.4...\n\nInstalled 1.2.4.\n", "", 0);
   if (mode === "update-fail") finish("Downloading Grok 1.2.4...\n", "error: permission denied\n", 3);
+  // The official CLI prints the cause, then a remedy it tells the user to run.
+  if (mode === "update-fail-with-remedy") {
+    finish(
+      "Error: Auto-update failed: permission denied (os error 13)\n\nPlease reinstall via:\n",
+      "  curl -fsSL https://x.ai/cli/install.sh | bash\n",
+      1,
+    );
+  }
   if (mode === "update-slow") {
     // A long download the daemon can abort.
     setTimeout(() => finish("Downloading Grok 1.2.4...\n", "", 0), 30_000);

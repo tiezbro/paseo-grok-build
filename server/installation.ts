@@ -98,8 +98,7 @@ const VERSION_TIMEOUT_MS = 5_000;
 
 /**
  * Paseo shows this message as the inspection error, so it carries what the CLI itself said: the
- * command line, how it ended, and its last line of output. A first line alone drops the reason
- * when the CLI prints progress first.
+ * command line, how it ended and the CLI's own reason.
  */
 export function describeCliFailure(
   commandLine: string,
@@ -110,12 +109,21 @@ export function describeCliFailure(
     result.code === null
       ? `was stopped by ${result.signal ?? "a signal"}`
       : `exited with code ${result.code}`;
-  const lastLine = (text: string): string =>
-    [...text.split("\n")].map((line) => line.trim()).filter(Boolean).pop() ?? "";
-  // The CLI reports why it failed on stderr; its stdout is progress that would hide the reason.
-  const detail = lastLine(result.stderr) || lastLine(result.stdout);
-  const bounded = detail.length > limit ? `${detail.slice(0, limit)}…` : detail;
-  return bounded ? `${commandLine} ${ended}: ${bounded}` : `${commandLine} ${ended}`;
+  const bounded = (text: string): string =>
+    text.length > limit ? `${text.slice(0, limit)}…` : text;
+  // The CLI marks its cause with `Error:` and follows it with the advice it gives the reader, so
+  // the cause is preferred over whichever line happens to come last.
+  const reason = `${result.stderr}\n${result.stdout}`
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => /^(error|fatal)\b/i.test(line));
+  const detail = reason ?? lastLine(result.stderr) ?? lastLine(result.stdout);
+  return detail ? `${commandLine} ${ended}: ${bounded(detail)}` : `${commandLine} ${ended}`;
+}
+
+/** The last non-empty line, which is where a CLI without an `Error:` marker puts its reason. */
+function lastLine(text: string): string | undefined {
+  return [...text.split("\n")].map((line) => line.trim()).filter(Boolean).pop();
 }
 
 interface GrokUpdateCheckAnswer {
