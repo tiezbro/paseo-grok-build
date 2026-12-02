@@ -58,8 +58,6 @@ export type GrokUsageUpdate =
 export interface GrokUsageTrackerOptions {
   command: string;
   env?: NodeJS.ProcessEnv;
-  /** GROK_AGENT from the provider launch, when the user set one. */
-  requestedAgent?: string;
   runUsage?: (nativeSessionId: string) => Promise<string>;
 }
 
@@ -171,38 +169,13 @@ export function agentNameFromSessionInfo(payload: unknown): string | undefined {
   return text(unwrapResult(payload)?.agentName);
 }
 
-export function agentProfileNotice(
-  agentName: string,
-  requestedAgent?: string,
-): Omit<ProviderNotice, "id"> | null {
+export function agentProfileNotice(agentName: string): Omit<ProviderNotice, "id"> | null {
   const name = agentName.trim();
   if (!name) return null;
-  const requested = requestedAgent?.trim();
-  if (!requested) {
-    return {
-      severity: "info",
-      title: "Grok agent profile",
-      description: `This session runs the "${name}" agent profile.`,
-    };
-  }
-  if (requested.includes("/") || requested.includes("\\")) {
-    return {
-      severity: "info",
-      title: "Grok agent profile",
-      description: `This session runs the "${name}" agent profile from the GROK_AGENT definition file.`,
-    };
-  }
-  if (requested !== name) {
-    return {
-      severity: "warning",
-      title: "Grok agent profile differs from GROK_AGENT",
-      description: `GROK_AGENT requested "${requested}"; this session runs "${name}".`,
-    };
-  }
   return {
     severity: "info",
     title: "Grok agent profile",
-    description: `This session runs the requested GROK_AGENT profile "${name}".`,
+    description: `This session runs the "${name}" agent profile.`,
   };
 }
 
@@ -384,10 +357,10 @@ export class GrokUsageTracker {
     const state = this.state(sessionId);
     const agentName = agentNameFromSessionInfo(payload);
     if (!agentName) return;
-    const key = `${agentName}\u0000${this.options.requestedAgent ?? ""}`;
-    if (state.profileKey === key) return;
+    const key = agentName.trim();
+    if (!key || state.profileKey === key) return;
     state.profileKey = key;
-    const notice = agentProfileNotice(agentName, this.options.requestedAgent);
+    const notice = agentProfileNotice(agentName);
     if (!notice) return;
     this.profileSequence += 1;
     this.publish({
