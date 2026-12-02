@@ -1,0 +1,9 @@
+package/LICENSE
+package/package.json
+package/paseo-plugin.json
+package/OVERVIEW.md
+package/README.md
+package/index.server.ts
+package/server/permissions.ts
+package/server/provider.ts
+package/server/usage.ts

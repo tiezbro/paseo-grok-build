@@ -1,0 +1,49 @@
+
+> paseo-grok-build-cli@0.1.0 validate
+> npm run typecheck && npm test
+
+
+> paseo-grok-build-cli@0.1.0 typecheck
+> tsc --noEmit
+
+
+> paseo-grok-build-cli@0.1.0 test
+> node --experimental-strip-types --test tests/*.test.mjs
+
+✔ catalog exposes full access as an unattended mode (142.74838ms)
+✔ full access switches to the native default mode and approves allow-once (143.754751ms)
+✔ a restricted session surfaces Grok's native actions and returns the chosen one (109.867593ms)
+✔ remembering and rejecting keep the native option ids (153.15808ms)
+✔ stopping while a permission waits sends cancelled and never approves (117.237266ms)
+✔ a reloaded full-access session approves without asking again (132.86895ms)
+✔ two live sessions keep their own permission modes (229.045203ms)
+✔ registers the Grok Build provider through the public plugin API (1.636684ms)
+✔ plugin manifest declares the supported Paseo version (0.472271ms)
+✔ startup failure keeps the original ACP error (0.227981ms)
+✔ turn metrics report the turn's own input, output and cache (2.333875ms)
+✔ turn metrics keep a reported zero and omit missing cache data (0.295851ms)
+✔ session metrics come from the official cumulative session totals (0.496761ms)
+✔ session metrics include a reported cost but not an unreported one (0.268761ms)
+✔ session usage parsing reads the official grok usage shape (0.390721ms)
+✔ context reading uses the official session info and unwraps its result (0.33199ms)
+✔ turn usage is read from the native turn completion notification (0.28692ms)
+✔ token counts use the same compact display as the rest of Paseo (0.18188ms)
+✔ context waits for the session to open and reports the official reading (14.609219ms)
+✔ a completed turn gets its own metrics while canceled and failed turns do not (0.770583ms)
+✔ a duplicate turn notification is not counted twice (0.517371ms)
+✔ turn usage never becomes the current context before the official info arrives (3.525127ms)
+✔ a replayed turn feeds the next snapshot but never becomes the current context (3.356116ms)
+✔ compaction waits for the official context instead of using tokens_after (4.002789ms)
+✔ a failed context read keeps turn metrics but publishes no context or zero (2.536446ms)
+✔ the session summary is cumulative and not repeated for the same totals (5.18837ms)
+✔ a failed refresh clears a previous context without inventing a zero (5.354821ms)
+✔ an incomplete success response clears the previous context and later values restore (4.746289ms)
+✔ an incomplete first response stays unavailable without publishing a zero (0.672982ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2329.65901

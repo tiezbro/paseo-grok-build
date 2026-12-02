@@ -1,0 +1,1888 @@
+{
+ "root": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x",
+ "checks": [
+  {
+   "name": "isolated daemon starts",
+   "ok": true,
+   "detail": "{'port': 50729, 'rc': 0}"
+  },
+  {
+   "name": "plugin installs and runs",
+   "ok": true,
+   "detail": "{\n  \"id\": \"paseo-grok-build-cli\",\n  \"path\": \"/home/tiezbro/.paseo/worktrees/37ecpz7j/pgb-0001-t04\",\n  \"enabled\": true,\n  \"status\": \"running\",\n  \"name\": \"Grok Build\",\n  \"description\": \"Run the official Grok Build CLI in Paseo through its native ACP stdio server\",\n  \"installation\": {\n    \"identity\": {\n      \"kind\": \"directory\",\n      \"path\": \"/home/tiezbro/.paseo/worktrees/37ecpz7j/pgb-0001-t04\"\n    }\n  }\n}\nTrusting plugin code: server code and preparation commands run unsandboxed on the daemon host; client code runs inside Paseo. Dependencies and future updates are part of the codebase you trust.\n"
+  },
+  {
+   "name": "full access: agent created",
+   "ok": true,
+   "detail": "{\n  \"agentId\": \"532ea24b-1cf0-4d3d-8085-d8962c1eb848\",\n  \"status\": \"running\",\n  \"provider\": \"grok-build\",\n  \"cwd\": \"/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full\",\n  \"title\": \"probe\"\n}\nCreated workspace wks_2e60aa82d4405c68 - p-full\nTip: pass --workspace <id> (or set PASEO_WORKSPACE_ID) to run in an existing workspace.\n"
+  },
+  {
+   "name": "full access: write executes without a permission card",
+   "ok": true,
+   "detail": "{'proof': 'write-evidence-0', 'pending': []}"
+  },
+  {
+   "name": "full access: session reports the selected mode",
+   "ok": true,
+   "detail": "full-access"
+  },
+  {
+   "name": "full access: mode catalog publishes full-access",
+   "ok": true,
+   "detail": " \"Research and propose a plan before changing files\"\n  },\n  {\n    \"id\": \"ask\",\n    \"label\": \"Ask\",\n    \"description\": \"Answer questions without changing files\"\n  },\n  {\n    \"id\": \"default\",\n    \"label\": \"Agent\",\n    \"description\": \"Use the session's tools to make changes\"\n  },\n  {\n    \"id\": \"full-access\",\n    \"label\": \"Full access\",\n    \"description\": \"Approve tool requests without asking.\"\n  }\n]\n"
+  },
+  {
+   "name": "restricted: agent created without a mode",
+   "ok": true,
+   "detail": "{\n  \"agentId\": \"3761f79f-c680-4ec9-b378-15fe9c656f6d\",\n  \"status\": \"running\",\n  \"provider\": \"grok-build\",\n  \"cwd\": \"/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted\",\n  \"title\": \"probe\"\n}\n"
+  },
+  {
+   "name": "restricted: Grok asks before writing",
+   "ok": true,
+   "detail": "{'pending': {'id': 'permission:w0', 'name': 'Write `/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt`', 'kind': 'tool', 'title': 'Write `/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt`', 'input': {'variant': 'Write', 'file_path': '/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt', 'content': 'write-evidence-0'}, 'detail': {'type': 'edit', 'filePath': '/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt', 'oldString': '', 'newString': 'write-evidence-0'}, 'actions': [{'id': 'allow-edits-session', 'label': 'Yes, allow edits in p-restricted/ and memory for this session', 'behavior': 'allow'}, {'id': 'allow-once', 'label': 'Yes', 'behavior': 'allow'}, {'id': 'reject-once', 'label': 'No, and tell Grok what to do differently', 'behavior': 'deny'}], 'provider': 'grok-build'}}"
+  },
+  {
+   "name": "restricted: native actions are preserved",
+   "ok": true,
+   "detail": "[{'id': 'allow-edits-session', 'label': 'Yes, allow edits in p-restricted/ and memory for this session', 'behavior': 'allow'}, {'id': 'allow-once', 'label': 'Yes', 'behavior': 'allow'}, {'id': 'reject-once', 'label': 'No, and tell Grok what to do differently', 'behavior': 'deny'}]"
+  },
+  {
+   "name": "restricted: action labels are native",
+   "ok": true,
+   "detail": "[{'id': 'allow-edits-session', 'label': 'Yes, allow edits in p-restricted/ and memory for this session', 'behavior': 'allow'}, {'id': 'allow-once', 'label': 'Yes', 'behavior': 'allow'}, {'id': 'reject-once', 'label': 'No, and tell Grok what to do differently', 'behavior': 'deny'}]"
+  },
+  {
+   "name": "restricted: allow-once is accepted",
+   "ok": true,
+   "detail": "{\n \"agentId\": \"3761f79f-c680-4ec9-b378-15fe9c656f6d\",\n \"requestId\": \"permission:w0\",\n \"resolution\": {\n  \"behavior\": \"allow\",\n  \"selectedActionId\": \"allow-once\"\n }\n}\n"
+  },
+  {
+   "name": "restricted: allow-once writes the file",
+   "ok": true,
+   "detail": "write-evidence-0"
+  },
+  {
+   "name": "restricted: allow-once is not remembered",
+   "ok": true,
+   "detail": "permission:w2"
+  },
+  {
+   "name": "restricted: another session asks again",
+   "ok": true,
+   "detail": "permission:w0"
+  },
+  {
+   "name": "remember edits: second write in the same session does not ask",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "remember edits: a new session asks again",
+   "ok": true,
+   "detail": "permission:w2"
+  },
+  {
+   "name": "shell remember: Grok offers native shell actions",
+   "ok": true,
+   "detail": "[{'id': 'always-allow', 'label': \"Yes, and don't ask again for bash commands\", 'behavior': 'allow'}, {'id': 'allow-once', 'label': 'Yes, proceed', 'behavior': 'allow'}, {'id': 'reject-once', 'label': 'No, and tell Grok what to do differently', 'behavior': 'deny'}, {'id': 'reject-always', 'label': \"No, and don't ask again for this command\", 'behavior': 'deny'}]"
+  },
+  {
+   "name": "shell remember: a new session in the same project does not ask",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "reject: no file is written",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "name": "reject: the model sees the rejection reason",
+   "ok": true,
+   "detail": "{\n  \"agentId\": \"52ad94d4-db15-48aa-90c9-c93ff56c22ba\",\n  \"items\": [\n    {\n      \"type\": \"user_message\",\n      \"text\": \"SCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject run the tool\",\n      \"messageId\": \"8e790d93-a24c-4088-80b1-37096089a816\",\n      \"clientMessageId\": \"8e790d93-a24c-4088-80b1-37096089a816\"\n    },\n    {\n      \"type\": \"tool_call\",\n      \"callId\": \"w0\",\n      \"name\": \"Write `/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject/proof.txt`\",\n      \"detail\": {\n        \"type\": \"edit\",\n        \"filePath\": \"/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject/proof.txt\",\n        \"unifiedDiff\": \"User rejected the execution for tool `write`\"\n      },\n      \"status\": \"failed\",\n      \"error\": {\n        \"message\": \"Tool failed\"\n      }\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "stop: pending permission is cleared without approving",
+   "ok": true,
+   "detail": "{'pending': [], 'proof': None, 'stop_rc': 0}"
+  },
+  {
+   "name": "reconnect: a fresh client sees the same pending request",
+   "ok": true,
+   "detail": "\": \"edit\",\n     \"filePath\": \"/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect/proof.txt\",\n     \"oldString\": \"\",\n     \"newString\": \"write-evidence-0\"\n    },\n    \"actions\": [\n     {\n      \"id\": \"allow-edits-session\",\n      \"label\": \"Yes, allow edits in p-reconnect/ and memory for this session\",\n      \"behavior\": \"allow\"\n     },\n     {\n      \"id\": \"allow-once\",\n      \"label\": \"Yes\",\n      \"behavior\": \"allow\"\n     },\n     {\n      \"id\": \"reject-once\",\n      \"label\": \"No, and tell Grok what to do differently\",\n      \"behavior\": \"deny\"\n     }\n    ],\n    \"provider\": \"grok-build\"\n   }\n  ]\n }\n]\n"
+  },
+  {
+   "name": "reconnect: nothing is written while it waits",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "name": "reconnect: duplicate response is rejected",
+   "ok": true,
+   "detail": "Error: No pending permissions for agent cb96425\n"
+  },
+  {
+   "name": "reconnect: exactly one write happened",
+   "ok": true,
+   "detail": "write-evidence-0"
+  },
+  {
+   "name": "deny: the native deny rule blocks the write",
+   "ok": true,
+   "detail": "['[\\'b0\\', \\'Tool `run_terminal_command` was not executed: Denied by permission policy: deny rule on bash matching \"sh -c \\\\\\'echo *\\\\\\'\"\\']']"
+  },
+  {
+   "name": "deny: the denial reason reaches the model",
+   "ok": true,
+   "detail": "['[\\'b0\\', \\'Tool `run_terminal_command` was not executed: Denied by permission policy: deny rule on bash matching \"sh -c \\\\\\'echo *\\\\\\'\"\\']']"
+  },
+  {
+   "name": "deny: removing the rule restores the write",
+   "ok": true,
+   "detail": "write-evidence\n"
+  },
+  {
+   "name": "trust: an untrusted project ignores its deny rule",
+   "ok": true,
+   "detail": "write-evidence\n"
+  },
+  {
+   "name": "trust: after trust the deny rule applies",
+   "ok": true,
+   "detail": "['[\\'b2\\', \\'Tool `run_terminal_command` was not executed: Denied by permission policy: deny rule on bash matching \"sh -c \\\\\\'echo *\\\\\\'\"\\']']"
+  },
+  {
+   "name": "trust: untrusted project starts no MCP server",
+   "ok": true,
+   "detail": false
+  },
+  {
+   "name": "trust: untrusted project runs no project hook",
+   "ok": true,
+   "detail": false
+  },
+  {
+   "name": "trust: untrusted project starts no LSP server",
+   "ok": true,
+   "detail": false
+  },
+  {
+   "name": "trust: trusted project starts its MCP server",
+   "ok": true,
+   "detail": true
+  },
+  {
+   "name": "trust: trusted project runs its hook",
+   "ok": true,
+   "detail": true
+  },
+  {
+   "name": "trust: trusted project loads its LSP server",
+   "ok": true,
+   "detail": true
+  },
+  {
+   "name": "org policy: user-level always-approve works before the policy",
+   "ok": true,
+   "detail": "{'rc': 0, 'err': ''}"
+  },
+  {
+   "name": "org policy: a requirements lock refuses always-approve",
+   "ok": true,
+   "detail": "{'rc': 0, 'stderr': 'grok: always-approve disabled by managed policy ([ui] disable_bypass_permissions_mode = true in requirements.toml)\\npermission required: Write `/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct/proof.txt` was not run, as a headless run cannot ask for approval\\n'}"
+  },
+  {
+   "name": "OS: the sandbox refuses to start without bubblewrap",
+   "ok": true,
+   "detail": "{'rc': 1, 'stderr': 'error: this sandbox could not enforce its deny list on Linux: bwrap exec failed: No such file or directory (os error 2). Install bubblewrap with `apt install -y bubblewrap`. Refusing to start with denied paths unprotected.\\n'}"
+  },
+  {
+   "name": "org policy: Paseo full-access still auto-approves allow-once",
+   "ok": true,
+   "detail": "{'proof': 'write-evidence-0', 'pending': []}"
+  }
+ ],
+ "model": [
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full/proof.txt has been created."
+    ]
+   ],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt has been created."
+    ]
+   ],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt has been created."
+    ]
+   ],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt has been created."
+    ],
+    [
+     "w2",
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt."
+    ]
+   ],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt has been created."
+    ],
+    [
+     "w2",
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt."
+    ]
+   ],
+   "scenario": "bash",
+   "project": "",
+   "last_user": "tion \u2014 not just the first message. Super info dense, no filler. User-role messages wrapped in reminder tags like this one are injected context, not the user.\n\nOutput ONLY the title: plain text, no quotes, no labels, no markdown. Do NOT call any tools \u2014 respond with plain text only.</system-reminder>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt."
+    ]
+   ],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt has been created."
+    ]
+   ],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt has been created."
+    ]
+   ],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt has been created."
+    ],
+    [
+     "w2",
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt."
+    ]
+   ],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt has been created."
+    ],
+    [
+     "w2",
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt."
+    ]
+   ],
+   "scenario": "bash",
+   "project": "",
+   "last_user": "tion \u2014 not just the first message. Super info dense, no filler. User-role messages wrapped in reminder tags like this one are injected context, not the user.\n\nOutput ONLY the title: plain text, no quotes, no labels, no markdown. Do NOT call any tools \u2014 respond with plain text only.</system-reminder>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "b0",
+     "exit: 0\n"
+    ]
+   ],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "b2",
+     "exit: 0\n"
+    ]
+   ],
+   "scenario": "bashwrite2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "bashwrite2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-stop",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-stop run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-stop",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-stop run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect/proof.txt has been created."
+    ]
+   ],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "b0",
+     "Tool `run_terminal_command` was not executed: Denied by permission policy: deny rule on bash matching \"sh -c 'echo *'\""
+    ]
+   ],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "b0",
+     "exit: 0\n"
+    ]
+   ],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "b0",
+     "exit: 0\n"
+    ]
+   ],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "bashwrite",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "bashwrite2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "b2",
+     "Tool `run_terminal_command` was not executed: Denied by permission policy: deny rule on bash matching \"sh -c 'echo *'\""
+    ]
+   ],
+   "scenario": "bashwrite2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "bashwrite2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "writets",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "writets",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "t0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces/note.ts has been created."
+    ]
+   ],
+   "scenario": "writets",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "writets",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "writets",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "lsp",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "writets",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "lsp",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "t0",
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces/note.ts."
+    ]
+   ],
+   "scenario": "writets",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "writets",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct/proof.txt has been created."
+    ]
+   ],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write2",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+  },
+  {
+   "tools": [
+    "session_title"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock run the tool\n</user_query>"
+  },
+  {
+   "tools": [
+    "run_terminal_command",
+    "read_file",
+    "search_replace",
+    "list_dir",
+    "grep",
+    "kill_command_or_subagent",
+    "todo_write",
+    "get_command_or_subagent_output",
+    "spawn_subagent",
+    "scheduler_create",
+    "scheduler_delete",
+    "scheduler_list",
+    "monitor",
+    "search_tool",
+    "use_tool",
+    "workflow",
+    "enter_plan_mode",
+    "exit_plan_mode",
+    "ask_user_question",
+    "send_feedback",
+    "image_gen",
+    "image_edit",
+    "image_to_video",
+    "reference_to_video",
+    "write"
+   ],
+   "outputs": [
+    [
+     "w0",
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock/proof.txt has been created."
+    ]
+   ],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock run the tool\n</user_query>"
+  },
+  {
+   "tools": [],
+   "outputs": [],
+   "scenario": "write",
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+  }
+ ]
+}
