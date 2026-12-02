@@ -1,24 +1,19 @@
-import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { createInterface } from "node:readline";
-import { PassThrough, Readable, Writable } from "node:stream";
+import { createHash, randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, type Server, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import type { AcpConnector, AcpStreamMessage } from "@getpaseo/plugin/server/acp";
 import type {
   ProviderCatalogOptions,
   ProviderConnection,
   ProviderEvent,
   ProviderLaunch,
   ProviderPermissionResponse,
-  ProviderPersistence,
 } from "@getpaseo/plugin/server/provider";
 
-const QUESTION_METHODS = new Set([
-  "_x.ai/ask_user_question",
-  "x.ai/ask_user_question",
-  "ask_user_question",
-]);
-const ALLOW_OPTION_ID = "grok-question-allow";
+import { ACP_PROXY_SOURCE } from "./acp-proxy-source.ts";
 
 export interface GrokQuestionOption {
   label: string;
@@ -33,15 +28,6 @@ export interface GrokQuestion {
   allowOther: boolean;
 }
 
-export type ParseQuestionsResult =
-  | {
-      ok: true;
-      sessionId: string | undefined;
-      toolCallId: string | undefined;
-      questions: GrokQuestion[];
-    }
-  | { ok: false; message: string };
-
 export type DeliverResult = { delivered: true } | { delivered: false; reason: string };
 
 export interface QuestionNotice {
@@ -53,22 +39,18 @@ export interface QuestionNotice {
 
 export interface QueuedQuestion {
   permissionId: string;
+  proxyToken: string;
   nativeSessionId: string | undefined;
   questions: GrokQuestion[];
   isPending(): boolean;
   answer(response: ProviderPermissionResponse): DeliverResult;
   expire(reason: string): void;
+  markExpired(): void;
 }
 
 export class QuestionHub {
   private readonly questions = new Map<string, QueuedQuestion>();
-  private sequence = 0;
   onNotice: ((notice: QuestionNotice) => void) | undefined;
-
-  nextSyntheticId(): string {
-    this.sequence += 1;
-    return `grok-question-${this.sequence}`;
-  }
 
   register(question: QueuedQuestion): void {
     this.questions.set(question.permissionId, question);
@@ -92,57 +74,179 @@ export class QuestionHub {
   }
 }
 
-export function isGrokQuestionMethod(method: string): boolean {
-  return QUESTION_METHODS.has(method);
+interface ControlNotice {
+  sessionId: string | undefined;
+  severity: "warning" | "error";
+  title: string;
+  description: string;
 }
 
-export function parseGrokQuestionParams(params: unknown): ParseQuestionsResult {
-  if (!isRecord(params)) {
-    return { ok: false, message: "question params must be an object" };
-  }
-  const rawQuestions = params.questions;
-  if (!Array.isArray(rawQuestions) || rawQuestions.length === 0) {
-    return { ok: false, message: "questions must be a non-empty array" };
+interface QuestionAnswerPayload {
+  result?: unknown;
+  error?: { code: number; message: string };
+}
+
+export class QuestionControl {
+  private readonly sockets = new Map<string, Socket>();
+  private readonly tokens = new Map<Socket, string>();
+  private readonly server: Server;
+  onNotice: ((notice: ControlNotice) => void) | undefined;
+  onProxyClosed: ((proxyToken: string) => void) | undefined;
+
+  private constructor(server: Server) {
+    this.server = server;
   }
 
-  const questions: GrokQuestion[] = [];
-  for (let index = 0; index < rawQuestions.length; index += 1) {
-    const raw = rawQuestions[index];
-    if (!isRecord(raw)) {
-      return { ok: false, message: `questions[${index}] must be an object` };
-    }
-    const text = readString(raw.question);
-    if (!text) {
-      return { ok: false, message: `questions[${index}].question is required` };
-    }
-    const options: GrokQuestionOption[] = [];
-    if (raw.options !== undefined) {
-      if (!Array.isArray(raw.options)) {
-        return { ok: false, message: `questions[${index}].options must be an array` };
-      }
-      for (const option of raw.options) {
-        const parsed = parseOption(option);
-        if (!parsed) {
-          return { ok: false, message: `questions[${index}].options must have labels` };
-        }
-        options.push(parsed);
-      }
-    }
-    questions.push({
-      question: text,
-      header: readString(raw.header) ?? text,
-      options,
-      multiSelect: raw.multiSelect === true || raw.multi_select === true,
-      allowOther: true,
+  static async start(path: string): Promise<QuestionControl> {
+    const control = new QuestionControl(createServer());
+    await new Promise<void>((resolve, reject) => {
+      const onError = (error: Error) => {
+        control.server.off("listening", onListening);
+        reject(error);
+      };
+      const onListening = () => {
+        control.server.off("error", onError);
+        resolve();
+      };
+      control.server.once("error", onError);
+      control.server.once("listening", onListening);
+      control.server.listen(path);
+    });
+    control.server.on("connection", (socket) => control.accept(socket));
+    return control;
+  }
+
+  sendAnswer(
+    proxyToken: string,
+    questionToken: string,
+    payload: QuestionAnswerPayload,
+  ): boolean {
+    return this.writeToProxy(proxyToken, {
+      type: "answer",
+      questionToken,
+      ...payload,
     });
   }
 
+  sendExpire(proxyToken: string, questionToken: string, reason: string): boolean {
+    return this.writeToProxy(proxyToken, { type: "expire", questionToken, reason });
+  }
+
+  async close(): Promise<void> {
+    for (const socket of this.sockets.values()) socket.destroy();
+    this.sockets.clear();
+    this.tokens.clear();
+    await new Promise<void>((resolve) => {
+      this.server.close(() => resolve());
+    });
+  }
+
+  private writeToProxy(proxyToken: string, message: Record<string, unknown>): boolean {
+    const socket = this.sockets.get(proxyToken);
+    if (!socket || socket.destroyed) return false;
+    try {
+      socket.write(`${JSON.stringify(message)}\n`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private accept(socket: Socket): void {
+    let buffer = "";
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk: string) => {
+      buffer += chunk;
+      let index = buffer.indexOf("\n");
+      while (index >= 0) {
+        const line = buffer.slice(0, index);
+        buffer = buffer.slice(index + 1);
+        if (line.trim()) this.handle(socket, line);
+        index = buffer.indexOf("\n");
+      }
+    });
+    socket.on("error", () => undefined);
+    socket.on("close", () => {
+      const token = this.tokens.get(socket);
+      if (token) {
+        this.sockets.delete(token);
+        this.tokens.delete(socket);
+        this.onProxyClosed?.(token);
+      }
+    });
+  }
+
+  private handle(socket: Socket, line: string): void {
+    let message: unknown;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (!isRecord(message)) return;
+    if (message.type === "hello") {
+      const proxyToken = readString(message.proxyToken);
+      if (!proxyToken) return;
+      this.sockets.set(proxyToken, socket);
+      this.tokens.set(socket, proxyToken);
+      return;
+    }
+    if (message.type === "notice") {
+      this.onNotice?.({
+        sessionId: readString(message.sessionId),
+        severity: message.severity === "error" ? "error" : "warning",
+        title: readString(message.title) ?? "Grok question",
+        description: readString(message.description) ?? "",
+      });
+    }
+  }
+}
+
+export interface QuestionBridge {
+  command: [string, ...string[]];
+  control: QuestionControl;
+  close(): Promise<void>;
+}
+
+export async function createQuestionBridge(
+  launch: ProviderLaunch | undefined,
+): Promise<QuestionBridge> {
+  const directory = await mkdtemp(join(tmpdir(), "paseo-grok-question-"));
+  const launchPath = join(directory, "launch.json");
+  const proxyPath = join(directory, "proxy.cjs");
+  writeFileSync(launchPath, JSON.stringify(launch ?? fallbackLaunch()), { mode: 0o600 });
+  writeFileSync(proxyPath, ACP_PROXY_SOURCE, { mode: 0o600 });
+  const controlPath =
+    process.platform === "win32"
+      ? `\\\\.\\pipe\\paseo-grok-${randomUUID()}`
+      : join(directory, "control.sock");
+  let control: QuestionControl;
+  try {
+    control = await QuestionControl.start(controlPath);
+  } catch (error) {
+    await rm(directory, { recursive: true, force: true });
+    throw error;
+  }
   return {
-    ok: true,
-    sessionId: readString(params.sessionId),
-    toolCallId: readString(params.toolCallId),
-    questions,
+    command: [process.execPath, proxyPath, controlPath, launchPath],
+    control,
+    async close() {
+      await control.close();
+      await rm(directory, { recursive: true, force: true });
+    },
   };
+}
+
+export async function questionCatalogCacheKey(
+  options: ProviderCatalogOptions,
+): Promise<string> {
+  if (!options.launch) return "acp:connector:grok-question";
+  const env = Object.entries(options.launch.env).sort(([left], [right]) =>
+    left.localeCompare(right),
+  );
+  return createHash("sha256")
+    .update(JSON.stringify(["grok-question/1", options.launch.command, options.launch.args, env]))
+    .digest("hex");
 }
 
 export function questionTitle(questions: readonly GrokQuestion[]): string {
@@ -175,323 +279,16 @@ export function buildGrokQuestionAnswers(
   return answers;
 }
 
-interface PendingQuestion {
-  nativeRequestId: string | number;
-  syntheticId: string;
-  nativeSessionId: string | undefined;
-  questions: GrokQuestion[];
-  state: "pending" | "answered" | "expired";
-}
-
-export async function questionCatalogCacheKey(options: ProviderCatalogOptions): Promise<string> {
-  if (!options.launch) return "acp:connector:grok-question";
-  const env = Object.entries(options.launch.env).sort(([left], [right]) =>
-    left.localeCompare(right),
-  );
-  return createHash("sha256")
-    .update(JSON.stringify(["grok-question/1", options.launch.command, options.launch.args, env]))
-    .digest("hex");
-}
-
-export function createGrokQuestionConnector(options: {
-  launch: ProviderLaunch | undefined;
-  hub: QuestionHub;
-}): AcpConnector {
-  return async () => {
-    // shortcut: the public connector has no per-session cwd/env hook; Grok takes the
-    // session cwd from session/new, and only the provider launch env is inherited.
-    const launch = resolveLaunch(options.launch);
-    const child = spawn(launch.command, launch.args, {
-      cwd: process.cwd(),
-      env: launch.env,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    child.stderr.resume();
-    child.stdin.on("error", () => undefined);
-    child.stdout.on("error", () => undefined);
-    await new Promise<void>((resolve, reject) => {
-      child.once("spawn", resolve);
-      child.once("error", reject);
-    });
-    child.on("error", () => undefined);
-
-    const inbound = new PassThrough({ objectMode: true });
-    const outbound = new PassThrough({ objectMode: true });
-    const pendingBySynthetic = new Map<string, PendingQuestion>();
-    let nativeSessionId: string | undefined;
-    let newSessionRequestId: string | number | undefined;
-    let closed = false;
-
-    const writeToAgent = (message: AcpStreamMessage): boolean => {
-      if (closed || !child.stdin.writable) return false;
-      try {
-        child.stdin.write(`${JSON.stringify(message)}\n`);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    const rejectQuestion = (
-      requestId: string | number,
-      code: number,
-      message: string,
-      nativeSession: string | undefined,
-    ) => {
-      writeToAgent({ jsonrpc: "2.0", id: requestId, error: { code, message } });
-      options.hub.notify({
-        nativeSessionId: nativeSession,
-        severity: "error",
-        title: "Grok question could not be delivered",
-        description: message,
-      });
-    };
-
-    const answerQuestion = (
-      pending: PendingQuestion,
-      response: ProviderPermissionResponse,
-    ): DeliverResult => {
-      if (pending.state === "answered") {
-        return { delivered: false, reason: "The question was already answered." };
-      }
-      if (pending.state === "expired") {
-        return {
-          delivered: false,
-          reason: "The question is no longer active; the answer was not delivered to Grok.",
-        };
-      }
-
-      const answers =
-        response.behavior === "allow"
-          ? buildGrokQuestionAnswers(pending.questions, response.updatedInput?.answers)
-          : null;
-      pending.state = "answered";
-
-      if (response.behavior === "deny") {
-        const written = writeToAgent({
-          jsonrpc: "2.0",
-          id: pending.nativeRequestId,
-          result: { outcome: "cancelled" },
-        });
-        return written
-          ? { delivered: true }
-          : { delivered: false, reason: "The Grok process is no longer available." };
-      }
-
-      if (answers === null) {
-        const written = writeToAgent({
-          jsonrpc: "2.0",
-          id: pending.nativeRequestId,
-          error: {
-            code: -32602,
-            message: "question answers must be an object keyed by question header",
-          },
-        });
-        return written
-          ? { delivered: false, reason: "The answer payload did not contain question answers." }
-          : { delivered: false, reason: "The Grok process is no longer available." };
-      }
-
-      const written = writeToAgent({
-        jsonrpc: "2.0",
-        id: pending.nativeRequestId,
-        result: { outcome: "accepted", answers, annotations: {} },
-      });
-      return written
-        ? { delivered: true }
-        : { delivered: false, reason: "The Grok process is no longer available." };
-    };
-
-    const expireQuestion = (pending: PendingQuestion, reason: string): void => {
-      if (pending.state !== "pending") return;
-      pending.state = "expired";
-      writeToAgent({
-        jsonrpc: "2.0",
-        id: pending.nativeRequestId,
-        error: { code: -32603, message: reason },
-      });
-    };
-
-    const handleNativeQuestion = (message: Record<string, unknown>): void => {
-      const requestId = message.id;
-      if (typeof requestId !== "string" && typeof requestId !== "number") return;
-      const parsed = parseGrokQuestionParams(message.params);
-      if (!parsed.ok) {
-        rejectQuestion(
-          requestId,
-          -32602,
-          parsed.message,
-          isRecord(message.params) ? readString(message.params.sessionId) : undefined,
-        );
-        return;
-      }
-      if (
-        parsed.sessionId !== undefined &&
-        nativeSessionId !== undefined &&
-        parsed.sessionId !== nativeSessionId
-      ) {
-        rejectQuestion(
-          requestId,
-          -32602,
-          "sessionId does not match this Grok session",
-          parsed.sessionId,
-        );
-        return;
-      }
-
-      const syntheticId = options.hub.nextSyntheticId();
-      const pending: PendingQuestion = {
-        nativeRequestId: requestId,
-        syntheticId,
-        nativeSessionId: parsed.sessionId ?? nativeSessionId,
-        questions: parsed.questions,
-        state: "pending",
-      };
-      pendingBySynthetic.set(syntheticId, pending);
-
-      const permissionId = `permission:${syntheticId}`;
-      options.hub.register({
-        permissionId,
-        nativeSessionId: pending.nativeSessionId,
-        questions: parsed.questions,
-        isPending: () => pending.state === "pending",
-        answer: (response) => answerQuestion(pending, response),
-        expire: (reason) => expireQuestion(pending, reason),
-      });
-
-      inbound.write({
-        jsonrpc: "2.0",
-        id: syntheticId,
-        method: "session/request_permission",
-        params: {
-          sessionId: pending.nativeSessionId ?? "unknown",
-          toolCall: {
-            toolCallId: syntheticId,
-            title: questionTitle(parsed.questions),
-            kind: "other",
-            status: "pending",
-            content: [],
-            locations: [],
-            rawInput: { questions: parsed.questions },
-          },
-          options: [{ optionId: ALLOW_OPTION_ID, name: "Answer", kind: "allow_once" }],
-        },
-      });
-    };
-
-    createInterface({ input: child.stdout }).on("line", (line) => {
-      let message: unknown;
-      try {
-        message = JSON.parse(line);
-      } catch {
-        return;
-      }
-      if (!isRecord(message)) return;
-
-      if (message.id !== undefined && !("method" in message)) {
-        if (
-          newSessionRequestId !== undefined &&
-          String(message.id) === String(newSessionRequestId)
-        ) {
-          const sessionId = isRecord(message.result)
-            ? readString(message.result.sessionId)
-            : undefined;
-          if (sessionId) nativeSessionId = sessionId;
-          newSessionRequestId = undefined;
-        }
-      }
-
-      if (
-        "method" in message &&
-        typeof message.method === "string" &&
-        isGrokQuestionMethod(message.method) &&
-        message.id !== undefined &&
-        message.id !== null
-      ) {
-        handleNativeQuestion(message);
-        return;
-      }
-
-      inbound.write(message);
-    });
-
-    outbound.on("data", (message: unknown) => {
-      if (!isRecord(message)) return;
-      if (
-        message.id !== undefined &&
-        !("method" in message) &&
-        typeof message.id === "string" &&
-        pendingBySynthetic.has(message.id)
-      ) {
-        const pending = pendingBySynthetic.get(message.id);
-        pendingBySynthetic.delete(message.id);
-        if (pending && pending.state === "pending") {
-          expireQuestion(
-            pending,
-            "Question not delivered: the turn ended before it was answered.",
-          );
-          options.hub.notify({
-            nativeSessionId: pending.nativeSessionId,
-            severity: "warning",
-            title: "Grok question not delivered",
-            description:
-              "The turn ended before the question was answered, so it was returned to Grok as a delivery error.",
-          });
-        }
-        return;
-      }
-
-      if (
-        "method" in message &&
-        (message.method === "session/new" || message.method === "session/load")
-      ) {
-        if (message.method === "session/new") {
-          if (typeof message.id === "string" || typeof message.id === "number") {
-            newSessionRequestId = message.id;
-          }
-        } else {
-          const sessionId = isRecord(message.params)
-            ? readString(message.params.sessionId)
-            : undefined;
-          if (sessionId) nativeSessionId = sessionId;
-        }
-      }
-      writeToAgent(message as AcpStreamMessage);
-    });
-
-    const close = () => {
-      if (closed) return;
-      closed = true;
-      inbound.end();
-      if (child.exitCode === null && !child.killed) child.kill();
-    };
-
-    child.once("close", () => {
-      closed = true;
-      inbound.end();
-    });
-    outbound.on("finish", () => {
-      if (closed) return;
-      closed = true;
-      child.stdin.end();
-    });
-    inbound.on("close", close);
-
-    return {
-      readable: Readable.toWeb(inbound) as ReadableStream<AcpStreamMessage>,
-      writable: Writable.toWeb(outbound) as WritableStream<AcpStreamMessage>,
-    };
-  };
-}
-
 export function wrapQuestionConnection(
   connection: ProviderConnection,
-  hub: QuestionHub,
+  control: QuestionControl,
 ): ProviderConnection {
+  const hub = new QuestionHub();
   const listeners = new Set<(event: ProviderEvent) => void>();
   const boundaryByNative = new Map<string, string>();
   const settled = new Set<string>();
   let noticeSequence = 0;
+  let closed = false;
 
   const emit = (event: ProviderEvent) => {
     for (const listener of listeners) listener(event);
@@ -505,7 +302,7 @@ export function wrapQuestionConnection(
     return undefined;
   };
 
-  hub.onNotice = (notice) => {
+  const notify = (notice: QuestionNotice) => {
     const sessionId = boundarySession(notice.nativeSessionId);
     if (!sessionId) return;
     noticeSequence += 1;
@@ -521,6 +318,40 @@ export function wrapQuestionConnection(
     });
   };
 
+  const expireForTransport = (proxyToken: string) => {
+    if (closed) return;
+    const reason = "The Grok transport disconnected before the question was answered.";
+    for (const question of hub.all()) {
+      if (question.proxyToken !== proxyToken) continue;
+      if (settled.has(question.permissionId)) continue;
+      const sessionId = boundarySession(question.nativeSessionId);
+      if (!sessionId) continue;
+      settled.add(question.permissionId);
+      question.expire(reason);
+      emit({
+        type: "session.permission_resolved",
+        sessionId,
+        permissionId: question.permissionId,
+      });
+      notify({
+        nativeSessionId: question.nativeSessionId,
+        severity: "warning",
+        title: "Grok question not delivered",
+        description: reason,
+      });
+    }
+  };
+
+  hub.onNotice = notify;
+  control.onProxyClosed = expireForTransport;
+  control.onNotice = (notice) =>
+    notify({
+      nativeSessionId: notice.sessionId,
+      severity: notice.severity,
+      title: notice.title,
+      description: notice.description,
+    });
+
   connection.onEvent((event) => {
     if (event.type === "session.opened") {
       const nativeSessionId = readPersistenceSessionId(event.persistence);
@@ -528,6 +359,18 @@ export function wrapQuestionConnection(
     }
     if (event.type === "session.permission_resolved") {
       settled.add(event.permissionId);
+      const question = hub.find(event.permissionId);
+      if (question?.isPending()) {
+        const reason = "The turn ended before the question was answered.";
+        question.expire(reason);
+        notify({
+          nativeSessionId: question.nativeSessionId,
+          severity: "warning",
+          title: "Grok question not delivered",
+          description:
+            "The turn ended before the question was answered, so it was returned to Grok as a delivery error.",
+        });
+      }
     }
     if (event.type === "session.runtime_failed") {
       const reason = "The Grok transport disconnected before the question was answered.";
@@ -541,7 +384,7 @@ export function wrapQuestionConnection(
           sessionId: event.sessionId,
           permissionId: question.permissionId,
         });
-        hub.notify({
+        notify({
           nativeSessionId: question.nativeSessionId,
           severity: "warning",
           title: "Grok question not delivered",
@@ -557,16 +400,64 @@ export function wrapQuestionConnection(
 
     let translated = event;
     if (event.type === "session.permission") {
-      const question = hub.find(event.request.id);
-      if (question) {
+      const questions = readQuestions(
+        isRecord(event.request.input) ? event.request.input.questions : undefined,
+      );
+      const meta = readBridgeMeta(event.request.input);
+      if (questions && meta) {
+        if (!hub.find(event.request.id)) {
+          let state: "pending" | "answered" | "expired" = "pending";
+          hub.register({
+            permissionId: event.request.id,
+            proxyToken: meta.proxyToken,
+            nativeSessionId: meta.sessionId,
+            questions,
+            isPending: () => state === "pending",
+            answer: (response) => {
+              if (state === "answered") {
+                return { delivered: false, reason: "The question was already answered." };
+              }
+              if (state === "expired") {
+                return {
+                  delivered: false,
+                  reason:
+                    "The question is no longer active; the answer was not delivered to Grok.",
+                };
+              }
+              const payload = buildNativeAnswer(questions, response);
+              state = "answered";
+              const sent = control.sendAnswer(meta.proxyToken, meta.questionToken, payload);
+              if (!sent) {
+                return {
+                  delivered: false,
+                  reason: "The Grok process is no longer available.",
+                };
+              }
+              return payload.error
+                ? {
+                    delivered: false,
+                    reason: "The answer payload did not contain question answers.",
+                  }
+                : { delivered: true };
+            },
+            expire: (reason) => {
+              if (state !== "pending") return;
+              state = "expired";
+              control.sendExpire(meta.proxyToken, meta.questionToken, reason);
+            },
+            markExpired: () => {
+              if (state === "pending") state = "expired";
+            },
+          });
+        }
         translated = {
           ...event,
           request: {
             ...event.request,
             kind: "question",
             name: "ask_user_question",
-            title: questionTitle(question.questions),
-            description: questionDetail(question.questions),
+            title: questionTitle(questions),
+            description: questionDetail(questions),
             actions: [],
           },
         };
@@ -579,12 +470,27 @@ export function wrapQuestionConnection(
     version: connection.version,
     capabilities: connection.capabilities,
     async send(input) {
+      if (input.type === "session.interrupt" || input.type === "session.prompt") {
+        const reason = "The turn ended before the question was answered.";
+        for (const question of hub.all()) {
+          if (!question.isPending()) continue;
+          if (boundarySession(question.nativeSessionId) !== input.sessionId) continue;
+          question.markExpired();
+          notify({
+            nativeSessionId: question.nativeSessionId,
+            severity: "warning",
+            title: "Grok question not delivered",
+            description:
+              "The turn ended before the question was answered, so it was returned to Grok as a delivery error.",
+          });
+        }
+      }
       if (input.type === "session.permission") {
         const question = hub.find(input.permissionId);
         if (question) {
           const delivery = question.answer(input.response);
           if (!delivery.delivered) {
-            hub.notify({
+            notify({
               nativeSessionId: question.nativeSessionId,
               severity: "warning",
               title: "Answer not delivered",
@@ -605,29 +511,44 @@ export function wrapQuestionConnection(
       return () => listeners.delete(listener);
     },
     close() {
+      closed = true;
       hub.clear();
+      control.onNotice = undefined;
+      control.onProxyClosed = undefined;
       return connection.close();
     },
   };
+}
+
+function buildNativeAnswer(
+  questions: readonly GrokQuestion[],
+  response: ProviderPermissionResponse,
+): QuestionAnswerPayload {
+  if (response.behavior === "deny") {
+    return { result: { outcome: "cancelled" } };
+  }
+  const answers = buildGrokQuestionAnswers(questions, response.updatedInput?.answers);
+  if (answers === null) {
+    return {
+      error: {
+        code: -32602,
+        message: "question answers must be an object keyed by question header",
+      },
+    };
+  }
+  return { result: { outcome: "accepted", answers, annotations: {} } };
 }
 
 function syntheticPermissionResponse(
   response: ProviderPermissionResponse,
 ): ProviderPermissionResponse {
   if (response.behavior === "allow") {
-    return { behavior: "allow", selectedActionId: ALLOW_OPTION_ID };
+    return { behavior: "allow", selectedActionId: "grok-question-allow" };
   }
   return { behavior: "deny" };
 }
 
-function resolveLaunch(launch: ProviderLaunch | undefined): {
-  command: string;
-  args: string[];
-  env: Record<string, string>;
-} {
-  if (launch) {
-    return { command: launch.command, args: [...launch.args], env: { ...launch.env } };
-  }
+function fallbackLaunch(): ProviderLaunch {
   return {
     command: "grok",
     args: ["agent", "stdio"],
@@ -637,23 +558,54 @@ function resolveLaunch(launch: ProviderLaunch | undefined): {
   };
 }
 
-function readPersistenceSessionId(persistence: ProviderPersistence | undefined): string | undefined {
-  if (!persistence || !isRecord(persistence.data)) return undefined;
-  return readString(persistence.data.sessionId);
+interface BridgeMeta {
+  proxyToken: string;
+  questionToken: string;
+  sessionId: string | undefined;
 }
 
-function parseOption(value: unknown): GrokQuestionOption | null {
-  const label = readString(value);
-  if (label !== undefined) return { label };
-  if (!isRecord(value)) return null;
-  const text =
-    readString(value.label) ??
-    readString(value.title) ??
-    readString(value.name) ??
-    readString(value.text);
-  if (!text) return null;
-  const description = readString(value.description);
-  return description === undefined ? { label: text } : { label: text, description };
+function readBridgeMeta(input: unknown): BridgeMeta | null {
+  if (!isRecord(input)) return null;
+  const raw = input._grokQuestion;
+  if (!isRecord(raw)) return null;
+  const proxyToken = readString(raw.proxyToken);
+  const questionToken = readString(raw.questionToken);
+  if (!proxyToken || !questionToken) return null;
+  return { proxyToken, questionToken, sessionId: readString(raw.sessionId) };
+}
+
+function readQuestions(value: unknown): GrokQuestion[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const questions: GrokQuestion[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) return null;
+    const question = readString(item.question);
+    if (!question) return null;
+    if (!Array.isArray(item.options)) return null;
+    const options: GrokQuestionOption[] = [];
+    for (const rawOption of item.options) {
+      if (!isRecord(rawOption)) return null;
+      const label = readString(rawOption.label);
+      if (!label) return null;
+      const description = readString(rawOption.description);
+      options.push(
+        description === undefined ? { label } : { label, description },
+      );
+    }
+    questions.push({
+      question,
+      header: readString(item.header) ?? question,
+      options,
+      multiSelect: item.multiSelect === true,
+      allowOther: item.allowOther === true,
+    });
+  }
+  return questions;
+}
+
+function readPersistenceSessionId(persistence: unknown): string | undefined {
+  if (!isRecord(persistence) || !isRecord(persistence.data)) return undefined;
+  return readString(persistence.data.sessionId);
 }
 
 function readString(value: unknown): string | undefined {

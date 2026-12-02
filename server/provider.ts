@@ -2,8 +2,7 @@ import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import {
-  QuestionHub,
-  createGrokQuestionConnector,
+  createQuestionBridge,
   questionCatalogCacheKey,
   wrapQuestionConnection,
 } from "./questions.ts";
@@ -23,19 +22,32 @@ export function createGrokBuildProvider(): ProviderRegistration {
     label: LABEL,
     description: DESCRIPTION,
     command: COMMAND,
+    launchWrap: true,
     catalogRefresh: "on_demand",
     getCatalogCacheKey: questionCatalogCacheKey,
     async connect(request) {
-      const hub = new QuestionHub();
-      const acp = runAcpProvider({
-        id: ID,
-        label: LABEL,
-        description: DESCRIPTION,
-        connector: createGrokQuestionConnector({ launch: request.launch, hub }),
-      });
+      const bridge = await createQuestionBridge(request.launch);
       try {
-        return wrapQuestionConnection(await acp.connect(request), hub);
+        const acp = runAcpProvider({
+          id: ID,
+          label: LABEL,
+          description: DESCRIPTION,
+          command: bridge.command,
+        });
+        const connection = await acp.connect({ ...request, launch: undefined });
+        const wrapped = wrapQuestionConnection(connection, bridge.control);
+        return {
+          ...wrapped,
+          async close() {
+            try {
+              await wrapped.close();
+            } finally {
+              await bridge.close();
+            }
+          },
+        };
       } catch (error) {
+        await bridge.close().catch(() => undefined);
         throw new Error(startupFailureMessage(error));
       }
     },

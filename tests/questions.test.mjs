@@ -30,6 +30,24 @@ function waitFor(events, predicate, timeoutMs = 5000) {
   });
 }
 
+function waitUntil(predicate, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const check = () => {
+      if (predicate()) {
+        resolve(undefined);
+        return;
+      }
+      if (Date.now() - started > timeoutMs) {
+        reject(new Error("timed out waiting for condition"));
+        return;
+      }
+      setTimeout(check, 10);
+    };
+    check();
+  });
+}
+
 function readLog(path) {
   return readFileSync(path, "utf8")
     .trim()
@@ -255,6 +273,7 @@ test("does not deliver a late answer after the turn is stopped", async () => {
     );
     assert.equal(late.notice.severity, "warning");
 
+    await waitUntil(() => incomingAnswer(logPath) !== undefined);
     const answer = incomingAnswer(logPath);
     assert.equal(answer.message.error.code, -32603);
     assert.equal(
@@ -291,6 +310,105 @@ test("clears a pending question when the Grok transport drops", async () => {
         /transport disconnected/.test(event.notice.description ?? ""),
     );
     assert.equal(notice.notice.severity, "warning");
+  } finally {
+    await connection.close();
+  }
+});
+
+test("two sessions on one connection get distinct question requests", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "grok-question-multi-session-"));
+  const logPath = join(dir, "fake-grok.ndjson");
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([, value]) => typeof value === "string"),
+  );
+  env.FAKE_GROK_LOG = logPath;
+  env.FAKE_GROK_MODE = "single";
+
+  const provider = createGrokBuildProvider();
+  const connection = await provider.connect({
+    versions: [1],
+    capabilities: [...PROVIDER_CAPABILITIES],
+    clientInfo: { name: "question-test", version: "1.0.0" },
+    launch: { command: process.execPath, args: [FIXTURE], env },
+  });
+  const events = [];
+  connection.onEvent((event) => events.push(event));
+  try {
+    for (const [sessionId, requestId, text] of [
+      ["paseo-session-a", "open-a", "First session"],
+      ["paseo-session-b", "open-b", "Second session"],
+    ]) {
+      await connection.send({
+        type: "session.open",
+        requestId,
+        sessionId,
+        config: { cwd: dir, env: {}, mcpServers: {}, settings: {}, persist: false },
+        history: "skip",
+      });
+      await waitFor(events, (event) => event.type === "session.ready" && event.requestId === requestId);
+      await connection.send({
+        type: "session.prompt",
+        sessionId,
+        prompt: {
+          clientMessageId: `client-${sessionId}`,
+          delivery: "auto",
+          input: { type: "message", content: [{ type: "text", text }] },
+        },
+      });
+    }
+
+    const permissionA = await waitFor(
+      events,
+      (event) => event.type === "session.permission" && event.sessionId === "paseo-session-a",
+    );
+    const permissionB = await waitFor(
+      events,
+      (event) => event.type === "session.permission" && event.sessionId === "paseo-session-b",
+    );
+    assert.notEqual(permissionA.request.id, permissionB.request.id);
+
+    await connection.send({
+      type: "session.permission",
+      sessionId: "paseo-session-a",
+      permissionId: permissionA.request.id,
+      response: {
+        behavior: "allow",
+        updatedInput: { answers: { "Choose a colour": "Blue" } },
+      },
+    });
+    await connection.send({
+      type: "session.permission",
+      sessionId: "paseo-session-b",
+      permissionId: permissionB.request.id,
+      response: {
+        behavior: "allow",
+        updatedInput: { answers: { "Choose a colour": "Green" } },
+      },
+    });
+    await waitFor(
+      events,
+      (event) =>
+        event.type === "session.turn" &&
+        event.state === "completed" &&
+        event.sessionId === "paseo-session-a",
+    );
+    await waitFor(
+      events,
+      (event) =>
+        event.type === "session.turn" &&
+        event.state === "completed" &&
+        event.sessionId === "paseo-session-b",
+    );
+
+    const answers = readLog(logPath)
+      .filter(
+        (entry) =>
+          entry.direction === "in" &&
+          entry.message.id === 100 &&
+          entry.message.result?.outcome === "accepted",
+      )
+      .map((entry) => entry.message.result.answers["Choose a colour"]);
+    assert.deepEqual(answers.sort(), ["Blue", "Green"]);
   } finally {
     await connection.close();
   }

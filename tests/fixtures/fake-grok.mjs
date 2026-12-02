@@ -1,8 +1,16 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const logPath = process.env.FAKE_GROK_LOG;
+const envDump = process.env.FAKE_GROK_ENV_DUMP;
 const mode = process.env.FAKE_GROK_MODE ?? "single";
+
+if (envDump) {
+  writeFileSync(
+    `${envDump}.${process.pid}.json`,
+    JSON.stringify({ ...process.env, __cwd: process.cwd() }),
+  );
+}
 
 const record = (entry) => {
   if (logPath) appendFileSync(logPath, `${JSON.stringify(entry)}\n`);
@@ -33,7 +41,7 @@ const questions = {
   malformed: [],
 }[questionMode] ?? [];
 
-const sessionId = "native-fake-session";
+const sessionId = `native-fake-${process.pid}`;
 let promptRequestId = null;
 let questionRequestId = null;
 let promptCount = 0;
