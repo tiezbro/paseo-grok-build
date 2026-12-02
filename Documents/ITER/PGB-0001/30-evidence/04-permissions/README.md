@@ -2,8 +2,8 @@
 
 ## 结论
 
-- 在隔离的官方 Paseo `0.18.1` daemon 上，用官方 `grok 1.0.97 (945b2101f8a1)` 和受控 Responses 端点完成 **40/40** 项真实入口核对；同一树另通过 `npm run validate`（29 项测试）。
-- 插件新增 `Full access` 无人值守模式：已放行的写入直接执行，Grok 发出的 `session/request_permission` 由插件按原生 `allow-once` 回送，不再弹卡。受限会话继续把 Grok 的原生选项原样交给 Paseo，用户选择的 action id 原样回送。
+- 在隔离的官方 Paseo `0.18.1` daemon 上，用官方 `grok 1.0.97 (945b2101f8a1)` 和受控 Responses 端点完成 **40/40** 项真实入口核对；本票实现时 `npm run validate` 29 项，合入最新集成基点后 71 项。
+- 插件新增 `Full access` 无人值守模式：已放行的写入直接执行，Grok 发出的 `session/request_permission` 由插件按原生 `allow-once` 回送，不再弹卡。受限会话继续把 Grok 的原生选项原样交给 Paseo，用户选择的 action id 原样回送。原生 `plan/ask/default` 模式列表仍由 Plan 桥提供，权限桥只在事件层追加 `full-access` 并维护每会话状态。
 - 验证了允许一次、会话内记住编辑、项目内记住命令、拒绝、等待中停止、重连与重复点击；规则记忆范围与副作用符合 Grok 原生行为。
 - 项目信任同时控制项目 deny/ask 规则、项目 MCP、项目 hook 和项目 LSP：未信任时都不加载，信任后生效。Linux 沙盒仍受本机 `bwrap` 条件限制，未安装、未提权、未绕过。
 - 未使用线上模型，未改生产 daemon、`main`、认证、发布或公开研究；受控模型只替代模型服务，Grok 二进制、ACP 会话、权限回包、MCP/hook/LSP 子进程和项目写入都是真实的。
@@ -15,6 +15,7 @@
 | 实现分支 | `pgb-0001-t04-permissions` |
 | 实现提交 | `946141398ee50d268477ee2e19d48d27050737b3`（feat）、`e5950dd9b66f5a1fa3ed8d877d60e929dee4612f`（test） |
 | 集成分支基点 | `1604a8d556ff408fab2b60a7e9de4d2834126196` |
+| 交回前集成 | `d354879a543e00c4ef2c4ebe81d09861b153b94a`（`feat/pgb-0001-grok-native`）；合入后同一 40 项真实检查再次 40/40 PASS |
 | Grok CLI | `grok 1.0.97 (945b2101f8a1)` |
 | Paseo | `0.18.1`；插件 SDK `@getpaseo/plugin 0.18.1` |
 | Node | `v26.8.1` |
@@ -26,9 +27,9 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `server/permissions.ts` | 公开 Plan / Ask / Agent 三种原生模式和 `Full access` 合成模式；原生模式切换走 `session/set_mode`；`Full access` 下只对 `kind=tool` 的原生权限请求自动选择 `allow-once`，plan 与追问不自动批准。状态按会话保存，多个会话共用一条插件连接时互不串。 |
+| `server/permissions.ts` | 在 Plan 桥的模式目录上追加 `Full access`；只拦截 `full-access` 的模式切换，原生模式仍交给 Plan 桥。`Full access` 下只对 `kind=tool` 的原生权限请求自动选择 `allow-once`，plan 与追问不自动批准。状态按会话保存，多个会话共用一条插件连接时互不串。 |
 | `server/provider.ts` | 每次连接组合权限桥和用量桥；目录缓存键带实现版本，避免升级后复用旧模式列表。 |
-| `tests/permissions.test.mjs`、`tests/fixtures/fake-grok-permission-agent.mjs` | 通过 provider 公开连接验证模式目录、自动允许、原生选项、记住/拒绝、等待中停止、重载恢复和双会话隔离。 |
+| `tests/permissions.test.mjs`、`tests/fixtures/fake-grok-permission-agent.mjs` | 通过 provider 公开连接验证模式目录、自动允许、原生选项、记住/拒绝、等待中停止、重载恢复和双会话隔离；合入集成基点后同样通过。 |
 
 插件只使用 `@getpaseo/plugin/server`、`@getpaseo/plugin/server/acp` 和 `@getpaseo/plugin/server/provider` 的公开类型与入口；未改 Paseo、官方 Grok 或任何生产链路。
 
@@ -42,7 +43,7 @@ bash scripts/pack-plugin.sh
 python3 scripts/check-public-docs.py
 ```
 
-`harness.py` 启动隔离 daemon、安装本树插件，使用 `paseo run/send/stop/permit` 和与 Web UI 相同的 daemon client 完成权限、信任和策略核对。最终运行 40 项全部 PASS，见 `evidence/checks.json`。`npm run validate` 最终运行 29 PASS；`bash scripts/pack-plugin.sh` 产出 10 个文件，tarball SHA-256 见 `validation/tarball.sha256`；`python3 scripts/check-public-docs.py` PASS。
+`harness.py` 启动隔离 daemon、安装本树插件，使用 `paseo run/send/stop/permit` 和与 Web UI 相同的 daemon client 完成权限、信任和策略核对。合入集成基点前后各运行一次，均为 40/40 PASS，当前 `evidence/checks.json` 为合入后的运行。`npm run validate` 合入后 71 PASS；`bash scripts/pack-plugin.sh` 产出 16 个文件，tarball SHA-256 见 `validation/tarball.sha256`；`python3 scripts/check-public-docs.py` PASS。
 
 ## 验收条件对应
 
@@ -91,8 +92,8 @@ python3 scripts/check-public-docs.py
 | `evidence/checks.json` | 40 项检查、待审权限对象、MCP/hook/LSP 标记与组织策略结果 |
 | `evidence/model.ndjson` | 受控 Responses 端点收到的请求与工具结果 |
 | `evidence/lsp-inspect-trusted.json` | 信任后 `grok inspect` 的项目 MCP/LSP 来源 |
-| `validation/npm-validate.txt` | 最终类型检查与 29 项测试 |
-| `validation/npm-pack-contents.txt` / `validation/tarball.sha256` | 包内 10 个文件与 tarball 哈希 |
+| `validation/npm-validate.txt` | 合入集成基点后的类型检查与 71 项测试 |
+| `validation/npm-pack-contents.txt` / `validation/tarball.sha256` | 合入后包内 16 个文件与 tarball 哈希 |
 | `scripts/harness.py` / `model.py` / `daemon-client.mjs` / `mcp_fixture.py` / `lsp_fixture.py` | 可重建的隔离核对脚本与无害本地夹具 |
 
 ## 未覆盖与缺口
@@ -100,6 +101,6 @@ python3 scripts/check-public-docs.py
 - **浏览器/手机权限卡**：本票通过 `paseo permit` 和 daemon client 使用与 Web UI 相同的数据形状；未实际点击浏览器卡片。
 - **Paseo 自动允许与组织策略**：Grok 的 `disable_bypass_permissions_mode` 只锁 Grok 自己的 always-approve，Paseo `full-access` 的宿主侧自动回送仍会放行 allow-once。若要求组织级禁止无人值守自动允许，需要宿主或产品决策。
 - **与 always-approve 的差异**：`full-access` 自动回送原生 `allow-once`，不是 `_meta.yoloMode: true`；每次受限调用多一次协议往返，但不需要用户等待。
-- **原生模式目录**：本票为 `Full access` 附带公开 `plan/ask/default` 三模式；与票 05 的模式桥合入时应保留同一份列表，避免两个 transformer 互相覆盖。
+- **原生模式目录**：合入 `d354879` 后由 Plan 桥提供 `plan/ask/default`，权限桥在事件层追加 `full-access`；两个 transformer 的顺序为权限桥在前只处理 `full-access`，Plan 桥处理原生模式。合入后真实检查 40/40 通过。
 - **沙盒**：本机无法启动 bwrap 用户命名空间；未测写根与网络范围。
 - 未验证跨版本 Grok、未改 Paseo 宿主、未验证候选包安装升级（归票 27）。

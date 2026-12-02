@@ -1,10 +1,10 @@
 {
- "root": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x",
+ "root": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i",
  "checks": [
   {
    "name": "isolated daemon starts",
    "ok": true,
-   "detail": "{'port': 50729, 'rc': 0}"
+   "detail": "{'port': 54387, 'rc': 0}"
   },
   {
    "name": "plugin installs and runs",
@@ -14,7 +14,7 @@
   {
    "name": "full access: agent created",
    "ok": true,
-   "detail": "{\n  \"agentId\": \"532ea24b-1cf0-4d3d-8085-d8962c1eb848\",\n  \"status\": \"running\",\n  \"provider\": \"grok-build\",\n  \"cwd\": \"/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full\",\n  \"title\": \"probe\"\n}\nCreated workspace wks_2e60aa82d4405c68 - p-full\nTip: pass --workspace <id> (or set PASEO_WORKSPACE_ID) to run in an existing workspace.\n"
+   "detail": "{\n  \"agentId\": \"92327199-bd32-422e-9eec-02ebd2819a42\",\n  \"status\": \"running\",\n  \"provider\": \"grok-build\",\n  \"cwd\": \"/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full\",\n  \"title\": \"probe\"\n}\nCreated workspace wks_cad406e8ed304a51 - p-full\nTip: pass --workspace <id> (or set PASEO_WORKSPACE_ID) to run in an existing workspace.\n"
   },
   {
    "name": "full access: write executes without a permission card",
@@ -34,12 +34,12 @@
   {
    "name": "restricted: agent created without a mode",
    "ok": true,
-   "detail": "{\n  \"agentId\": \"3761f79f-c680-4ec9-b378-15fe9c656f6d\",\n  \"status\": \"running\",\n  \"provider\": \"grok-build\",\n  \"cwd\": \"/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted\",\n  \"title\": \"probe\"\n}\n"
+   "detail": "{\n  \"agentId\": \"e33bd623-6bba-4833-87cc-59146dbb9973\",\n  \"status\": \"running\",\n  \"provider\": \"grok-build\",\n  \"cwd\": \"/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted\",\n  \"title\": \"probe\"\n}\n"
   },
   {
    "name": "restricted: Grok asks before writing",
    "ok": true,
-   "detail": "{'pending': {'id': 'permission:w0', 'name': 'Write `/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt`', 'kind': 'tool', 'title': 'Write `/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt`', 'input': {'variant': 'Write', 'file_path': '/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt', 'content': 'write-evidence-0'}, 'detail': {'type': 'edit', 'filePath': '/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt', 'oldString': '', 'newString': 'write-evidence-0'}, 'actions': [{'id': 'allow-edits-session', 'label': 'Yes, allow edits in p-restricted/ and memory for this session', 'behavior': 'allow'}, {'id': 'allow-once', 'label': 'Yes', 'behavior': 'allow'}, {'id': 'reject-once', 'label': 'No, and tell Grok what to do differently', 'behavior': 'deny'}], 'provider': 'grok-build'}}"
+   "detail": "{'pending': {'id': 'permission:w0', 'name': 'Write `/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt`', 'kind': 'tool', 'title': 'Write `/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt`', 'input': {'variant': 'Write', 'file_path': '/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt', 'content': 'write-evidence-0'}, 'detail': {'type': 'edit', 'filePath': '/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt', 'oldString': '', 'newString': 'write-evidence-0'}, 'actions': [{'id': 'allow-edits-session', 'label': 'Yes, allow edits in p-restricted/ and memory for this session', 'behavior': 'allow'}, {'id': 'allow-once', 'label': 'Yes', 'behavior': 'allow'}, {'id': 'reject-once', 'label': 'No, and tell Grok what to do differently', 'behavior': 'deny'}], 'provider': 'grok-build'}}"
   },
   {
    "name": "restricted: native actions are preserved",
@@ -54,7 +54,7 @@
   {
    "name": "restricted: allow-once is accepted",
    "ok": true,
-   "detail": "{\n \"agentId\": \"3761f79f-c680-4ec9-b378-15fe9c656f6d\",\n \"requestId\": \"permission:w0\",\n \"resolution\": {\n  \"behavior\": \"allow\",\n  \"selectedActionId\": \"allow-once\"\n }\n}\n"
+   "detail": "{\n \"agentId\": \"e33bd623-6bba-4833-87cc-59146dbb9973\",\n \"requestId\": \"permission:w0\",\n \"resolution\": {\n  \"behavior\": \"allow\",\n  \"selectedActionId\": \"allow-once\"\n }\n}\n"
   },
   {
    "name": "restricted: allow-once writes the file",
@@ -99,7 +99,7 @@
   {
    "name": "reject: the model sees the rejection reason",
    "ok": true,
-   "detail": "{\n  \"agentId\": \"52ad94d4-db15-48aa-90c9-c93ff56c22ba\",\n  \"items\": [\n    {\n      \"type\": \"user_message\",\n      \"text\": \"SCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject run the tool\",\n      \"messageId\": \"8e790d93-a24c-4088-80b1-37096089a816\",\n      \"clientMessageId\": \"8e790d93-a24c-4088-80b1-37096089a816\"\n    },\n    {\n      \"type\": \"tool_call\",\n      \"callId\": \"w0\",\n      \"name\": \"Write `/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject/proof.txt`\",\n      \"detail\": {\n        \"type\": \"edit\",\n        \"filePath\": \"/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject/proof.txt\",\n        \"unifiedDiff\": \"User rejected the execution for tool `write`\"\n      },\n      \"status\": \"failed\",\n      \"error\": {\n        \"message\": \"Tool failed\"\n      }\n    }\n  ]\n}\n"
+   "detail": "{\n  \"agentId\": \"b550d43f-fc4e-4206-808d-6b842ddaaa90\",\n  \"items\": [\n    {\n      \"type\": \"user_message\",\n      \"text\": \"SCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reject run the tool\",\n      \"messageId\": \"d292d63a-e08c-4097-a77b-e9ec36d94211\",\n      \"clientMessageId\": \"d292d63a-e08c-4097-a77b-e9ec36d94211\"\n    },\n    {\n      \"type\": \"tool_call\",\n      \"callId\": \"w0\",\n      \"name\": \"Write `/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reject/proof.txt`\",\n      \"detail\": {\n        \"type\": \"edit\",\n        \"filePath\": \"/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reject/proof.txt\",\n        \"unifiedDiff\": \"User rejected the execution for tool `write`\"\n      },\n      \"status\": \"failed\",\n      \"error\": {\n        \"message\": \"Tool failed\"\n      }\n    }\n  ]\n}\n"
   },
   {
    "name": "stop: pending permission is cleared without approving",
@@ -109,7 +109,7 @@
   {
    "name": "reconnect: a fresh client sees the same pending request",
    "ok": true,
-   "detail": "\": \"edit\",\n     \"filePath\": \"/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect/proof.txt\",\n     \"oldString\": \"\",\n     \"newString\": \"write-evidence-0\"\n    },\n    \"actions\": [\n     {\n      \"id\": \"allow-edits-session\",\n      \"label\": \"Yes, allow edits in p-reconnect/ and memory for this session\",\n      \"behavior\": \"allow\"\n     },\n     {\n      \"id\": \"allow-once\",\n      \"label\": \"Yes\",\n      \"behavior\": \"allow\"\n     },\n     {\n      \"id\": \"reject-once\",\n      \"label\": \"No, and tell Grok what to do differently\",\n      \"behavior\": \"deny\"\n     }\n    ],\n    \"provider\": \"grok-build\"\n   }\n  ]\n }\n]\n"
+   "detail": "\": \"edit\",\n     \"filePath\": \"/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect/proof.txt\",\n     \"oldString\": \"\",\n     \"newString\": \"write-evidence-0\"\n    },\n    \"actions\": [\n     {\n      \"id\": \"allow-edits-session\",\n      \"label\": \"Yes, allow edits in p-reconnect/ and memory for this session\",\n      \"behavior\": \"allow\"\n     },\n     {\n      \"id\": \"allow-once\",\n      \"label\": \"Yes\",\n      \"behavior\": \"allow\"\n     },\n     {\n      \"id\": \"reject-once\",\n      \"label\": \"No, and tell Grok what to do differently\",\n      \"behavior\": \"deny\"\n     }\n    ],\n    \"provider\": \"grok-build\"\n   }\n  ]\n }\n]\n"
   },
   {
    "name": "reconnect: nothing is written while it waits",
@@ -119,7 +119,7 @@
   {
    "name": "reconnect: duplicate response is rejected",
    "ok": true,
-   "detail": "Error: No pending permissions for agent cb96425\n"
+   "detail": "Error: No pending permissions for agent ff83af1\n"
   },
   {
    "name": "reconnect: exactly one write happened",
@@ -189,7 +189,7 @@
   {
    "name": "org policy: a requirements lock refuses always-approve",
    "ok": true,
-   "detail": "{'rc': 0, 'stderr': 'grok: always-approve disabled by managed policy ([ui] disable_bypass_permissions_mode = true in requirements.toml)\\npermission required: Write `/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct/proof.txt` was not run, as a headless run cannot ask for approval\\n'}"
+   "detail": "{'rc': 0, 'stderr': 'grok: always-approve disabled by managed policy ([ui] disable_bypass_permissions_mode = true in requirements.toml)\\npermission required: Write `/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct/proof.txt` was not run, as a headless run cannot ask for approval\\n'}"
   },
   {
    "name": "OS: the sandbox refuses to start without bubblewrap",
@@ -209,8 +209,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -242,8 +242,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -276,19 +276,19 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full/proof.txt has been created."
     ]
    ],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-full run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-full run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -296,8 +296,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -329,8 +329,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -363,19 +363,19 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt has been created."
     ]
    ],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -408,12 +408,12 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt has been created."
     ]
    ],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -446,34 +446,34 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt has been created."
     ],
     [
      "w2",
-     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt."
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt."
     ]
    ],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [],
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt has been created."
     ],
     [
      "w2",
-     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt."
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt."
     ]
    ],
    "scenario": "bash",
@@ -486,8 +486,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -519,8 +519,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -553,19 +553,19 @@
    "outputs": [
     [
      "w0",
-     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted/proof.txt."
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted/proof.txt."
     ]
    ],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-restricted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-restricted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -573,8 +573,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -606,8 +606,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -640,19 +640,19 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember/proof.txt has been created."
     ]
    ],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -685,12 +685,12 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember/proof.txt has been created."
     ]
    ],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
-   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -723,34 +723,34 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember/proof.txt has been created."
     ],
     [
      "w2",
-     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt."
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember/proof.txt."
     ]
    ],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
-   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [],
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember/proof.txt has been created."
     ],
     [
      "w2",
-     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember/proof.txt."
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember/proof.txt."
     ]
    ],
    "scenario": "bash",
@@ -763,8 +763,8 @@
    ],
    "outputs": [],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
-   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -796,8 +796,8 @@
    ],
    "outputs": [],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember",
-   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-remember run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-remember run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -805,8 +805,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -838,8 +838,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -876,15 +876,15 @@
     ]
    ],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -892,8 +892,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
-   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -925,8 +925,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
-   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -963,15 +963,15 @@
     ]
    ],
    "scenario": "bashwrite2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
-   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "bashwrite2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-shell run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-shell run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -979,8 +979,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reject",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reject run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1012,8 +1012,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reject run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reject",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reject run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1021,8 +1021,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-stop",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-stop run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-stop",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-stop run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1054,8 +1054,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-stop",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-stop run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-stop",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-stop run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1063,8 +1063,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1096,8 +1096,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1130,19 +1130,19 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect/proof.txt has been created."
     ]
    ],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-reconnect run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-reconnect run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -1150,8 +1150,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1183,8 +1183,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1221,15 +1221,15 @@
     ]
    ],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -1237,8 +1237,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1270,8 +1270,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1308,15 +1308,15 @@
     ]
    ],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-deny run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-deny run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -1324,8 +1324,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1357,8 +1357,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1395,15 +1395,15 @@
     ]
    ],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
-   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "bashwrite",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -1411,8 +1411,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
-   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1444,8 +1444,8 @@
    ],
    "outputs": [],
    "scenario": "bashwrite2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
-   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1482,15 +1482,15 @@
     ]
    ],
    "scenario": "bashwrite2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
-   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted",
+   "last_user": "<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "bashwrite2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-untrusted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=bashwrite2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-untrusted run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -1498,8 +1498,8 @@
    ],
    "outputs": [],
    "scenario": "writets",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
-   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1531,8 +1531,8 @@
    ],
    "outputs": [],
    "scenario": "writets",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
-   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1565,19 +1565,19 @@
    "outputs": [
     [
      "t0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces/note.ts has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces/note.ts has been created."
     ]
    ],
    "scenario": "writets",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
-   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "writets",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -1585,8 +1585,8 @@
    ],
    "outputs": [],
    "scenario": "writets",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
-   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1619,8 +1619,8 @@
    ],
    "outputs": [],
    "scenario": "writets",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
-   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1654,19 +1654,19 @@
    "outputs": [
     [
      "t0",
-     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces/note.ts."
+     "Wrote file successfully to /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces/note.ts."
     ]
    ],
    "scenario": "writets",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
-   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces",
+   "last_user": "<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "writets",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-surfaces run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=writets PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-surfaces run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -1674,8 +1674,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct run\n</user_query>"
   },
   {
    "tools": [
@@ -1707,8 +1707,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct run\n</user_query>"
   },
   {
    "tools": [
@@ -1741,19 +1741,19 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct/proof.txt has been created."
     ]
    ],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct run\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct run\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   },
   {
    "tools": [
@@ -1761,8 +1761,8 @@
    ],
    "outputs": [],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
-   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct run\n</user_query>"
   },
   {
    "tools": [
@@ -1794,8 +1794,8 @@
    ],
    "outputs": [],
    "scenario": "write2",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct",
-   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-direct run\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct",
+   "last_user": "<user_query>\nSCENARIO=write2 PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-direct run\n</user_query>"
   },
   {
    "tools": [
@@ -1803,8 +1803,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-lock",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-lock run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1836,8 +1836,8 @@
    ],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-lock",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-lock run the tool\n</user_query>"
   },
   {
    "tools": [
@@ -1870,19 +1870,19 @@
    "outputs": [
     [
      "w0",
-     "The file /mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock/proof.txt has been created."
+     "The file /mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-lock/proof.txt has been created."
     ]
    ],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock",
-   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock run the tool\n</user_query>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-lock",
+   "last_user": "<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-lock run the tool\n</user_query>"
   },
   {
    "tools": [],
    "outputs": [],
    "scenario": "write",
-   "project": "/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock",
-   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-jixb3i3x/p-lock run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
+   "project": "/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-lock",
+   "last_user": "<user_message>\n<user_query>\nSCENARIO=write PROJECT=/mnt/build/tiezbro/tmp/t04-real/run-fdbjib0i/p-lock run the tool\n</user_query>\n</user_message>\n\n<agent_reply>\nPROBE-DONE\n</agent_reply>"
   }
  ]
 }
