@@ -1,6 +1,7 @@
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
+import { attachRewindEvents, createRewindTransformer } from "./rewind.ts";
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
@@ -30,11 +31,11 @@ export function createGrokBuildProvider(): ProviderRegistration {
       const provider = runAcpProvider({
         ...providerOptions,
         command: [...COMMAND],
-        transformers: [createUsageTransformer(tracker)],
+        transformers: [createUsageTransformer(tracker), createRewindTransformer()],
       });
       try {
         const connection = await provider.connect(request);
-        return attachUsageEvents(connection, tracker);
+        return attachRewindEvents(attachUsageEvents(connection, tracker));
       } catch (error) {
         throw new Error(startupFailureMessage(error));
       }

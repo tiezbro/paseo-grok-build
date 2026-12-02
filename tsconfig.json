@@ -12,5 +12,5 @@
     "allowSyntheticDefaultImports": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["index.server.ts", "server/**/*.ts"]
+  "include": ["index.server.ts", "server/**/*.ts", "shared/**/*.ts"]
 }
