@@ -164,7 +164,20 @@ test("interpretFileRewindPreview keeps conflicts when error is informational", (
     ),
     { kind: "conflicts", files: ["proof.txt"] },
   );
-  assert.equal(isInformationalConflictPreviewError("External modifications detected."), true);
+  assert.equal(isInformationalConflictPreviewError("External modifications detected."), false);
+});
+
+test("interpretFileRewindPreview treats bare external-modifications text as hard error (not in 1.0.97 binary)", () => {
+  assert.deepEqual(
+    interpretFileRewindPreview(
+      parseRewindResult({
+        success: false,
+        conflicts: [{ path: "proof.txt" }],
+        error: "External modifications detected.",
+      }),
+    ),
+    { kind: "failed", message: "External modifications detected." },
+  );
 });
 
 test("interpretFileRewindPreview rejects Grok 1.0.97 hard conflict preview errors (no force)", () => {
@@ -232,7 +245,7 @@ test("confirm path rejects stale conflicts with a new error on re-preview", asyn
       return {
         success: false,
         conflicts: [{ path: "proof.txt", conflict_type: "modified_externally" }],
-        error: "External modifications detected.",
+        error: "External modifications detected. Confirm to revert anyway.",
       };
     }
     return {

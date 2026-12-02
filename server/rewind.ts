@@ -56,10 +56,10 @@ const PREVIEW_INCOMPLETE_ERROR =
 
 /**
  * Grok 1.0.97 informational conflict-preview errors (exact full messages only).
- * Substring matching caused false positives (`Cannot overwrite: disk full`, permission snapshot errors).
+ * Source: grok-1.0.97-linux-x86_64 `strings` — only this sentence appears once; no bare
+ * "External modifications detected." in the target binary. Substring matching caused false positives.
  */
 const INFORMATIONAL_CONFLICT_PREVIEW_ERRORS = new Set([
-  "External modifications detected.",
   "External modifications detected. Confirm to revert anyway.",
 ]);
 
