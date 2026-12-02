@@ -54,9 +54,25 @@ export type FileRewindPreviewKind = "conflicts" | "ready" | "failed";
 const PREVIEW_INCOMPLETE_ERROR =
   "Grok did not complete the rewind preview. No files were changed. Try again.";
 
-/** Grok 1.0.97 may attach this alongside `conflicts` on a normal conflict preview (not a hard failure). */
-const CONFLICT_PREVIEW_ERROR =
-  /external modification|confirm to revert|overwrite|modified_externally/i;
+/**
+ * Grok 1.0.97 informational conflict-preview errors (exact full messages only).
+ * Substring matching caused false positives (`Cannot overwrite: disk full`, permission snapshot errors).
+ */
+const INFORMATIONAL_CONFLICT_PREVIEW_ERRORS = new Set([
+  "External modifications detected.",
+  "External modifications detected. Confirm to revert anyway.",
+]);
+
+export function isInformationalConflictPreviewError(message: string | undefined): boolean {
+  if (!message) return false;
+  return INFORMATIONAL_CONFLICT_PREVIEW_ERRORS.has(message.trim());
+}
+
+function conflictPreviewFailure(message: string | undefined): { kind: "failed"; message: string } | null {
+  if (!message) return null;
+  if (isInformationalConflictPreviewError(message)) return null;
+  return { kind: "failed", message };
+}
 
 interface ConflictConfirmation {
   permissionId: string;
@@ -189,6 +205,8 @@ export function interpretFileRewindPreview(preview: RewindResult):
   | { kind: "ready" }
   | { kind: "failed"; message: string } {
   if (preview.conflictFiles.length > 0) {
+    const hard = conflictPreviewFailure(preview.error);
+    if (hard) return hard;
     return { kind: "conflicts", files: preview.conflictFiles };
   }
   // Grok may attach informational error text alongside conflicts (handled above). Any other
@@ -447,9 +465,8 @@ export class GrokRewindSession {
             `Files changed after confirmation: ${newFiles.join(", ")}. Start the rewind again to review the new conflict set.`,
           );
         }
-        if (preview.error && !CONFLICT_PREVIEW_ERROR.test(preview.error)) {
-          throw new Error(preview.error);
-        }
+        const hard = conflictPreviewFailure(preview.error);
+        if (hard) throw new Error(hard.message);
       }
       const result = await this.execute(pending.target, pending.scope, true);
       this.assertExecuted(result);

@@ -5,6 +5,7 @@ import {
   attachRewindEvents,
   createRewindTransformer,
   interpretFileRewindPreview,
+  isInformationalConflictPreviewError,
   liveGrokSession,
   liveGrokSessionByNative,
   nativeForkTitle,
@@ -162,6 +163,58 @@ test("interpretFileRewindPreview keeps conflicts when error is informational", (
       }),
     ),
     { kind: "conflicts", files: ["proof.txt"] },
+  );
+  assert.equal(isInformationalConflictPreviewError("External modifications detected."), true);
+});
+
+test("interpretFileRewindPreview rejects Grok 1.0.97 hard conflict preview errors (no force)", () => {
+  const payloads = [
+    "Cannot overwrite: disk full",
+    "External modifications detected. Permission denied while reading snapshot.",
+  ];
+  for (const error of payloads) {
+    assert.deepEqual(
+      interpretFileRewindPreview(
+        parseRewindResult({
+          success: false,
+          conflicts: [{ path: "proof.txt" }],
+          error,
+        }),
+      ),
+      { kind: "failed", message: error },
+    );
+  }
+});
+
+test("files rewind preview with disk full error never requests permission or force", async () => {
+  const calls = [];
+  const request = async (method, params) => {
+    calls.push({ method, params });
+    if (method === "_x.ai/rewind/points") return POINTS;
+    return {
+      success: false,
+      conflicts: [{ path: "proof.txt" }],
+      error: "Cannot overwrite: disk full",
+    };
+  };
+  const fake = fakeConnection();
+  const { connection, events } = openSession(fake, request);
+  await prompt(connection, "first prompt", "m1");
+  userMessage(fake, "first prompt", "m1");
+  await rewindRequest(connection, { promptIndex: 0, preview: "first prompt" }, "files");
+  await settle();
+  assert.equal(events.some((event) => event.type === "session.permission"), false);
+  assert.equal(
+    calls.filter((call) => call.method === "_x.ai/rewind/execute" && call.params.force).length,
+    0,
+  );
+  assert.equal(
+    events.some(
+      (event) =>
+        event.type === "request.failed" &&
+        event.error?.message === "Cannot overwrite: disk full",
+    ),
+    true,
   );
 });
 
