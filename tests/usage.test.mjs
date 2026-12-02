@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  agentNameFromSessionInfo,
+  agentProfileNotice,
   attachUsageEvents,
   contextFromSessionInfo,
   formatTokenCount,
@@ -499,4 +501,94 @@ test("an incomplete first response stays unavailable without publishing a zero",
   tracker.rememberNativeSession("s1", "native-1");
   await settle();
   assert.equal(events.some((event) => event.type === "session.usage"), false);
+});
+
+test("session info exposes the effective agent name without guessing", () => {
+  assert.equal(agentNameFromSessionInfo({ result: { agentName: "named-agent" } }), "named-agent");
+  assert.equal(agentNameFromSessionInfo({ agentName: "grok-build-plan" }), "grok-build-plan");
+  assert.equal(agentNameFromSessionInfo({ result: { context: { used: 1, total: 10 } } }), undefined);
+  assert.equal(agentNameFromSessionInfo(null), undefined);
+});
+
+test("profile notices use only the effective session agent name", () => {
+  assert.deepEqual(agentProfileNotice("grok-build-plan"), {
+    severity: "info",
+    title: "Grok agent profile",
+    description: 'This session runs the "grok-build-plan" agent profile.',
+  });
+  assert.deepEqual(agentProfileNotice("named-agent"), {
+    severity: "info",
+    title: "Grok agent profile",
+    description: 'This session runs the "named-agent" agent profile.',
+  });
+  assert.equal(agentProfileNotice("   "), null);
+  assert.equal(agentProfileNotice(""), null);
+});
+
+test("a profile notice is published once per effective name and leaves usage intact", async () => {
+  const tracker = new GrokUsageTracker({
+    command: "grok",
+    runUsage: async () => "",
+  });
+  tracker.rememberRequest("s1", async () => ({
+    result: { agentName: "grok-build-plan", context: { used: 3, total: 10 } },
+  }));
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
+
+  const notices = events.filter((event) => event.type === "session.notice");
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].notice.severity, "info");
+  assert.match(notices[0].notice.description, /grok-build-plan/);
+  assert.doesNotMatch(notices[0].notice.description, /GROK_AGENT|requested|definition file/i);
+  assert.deepEqual(
+    events.filter((event) => event.type === "session.usage").map((event) => event.usage),
+    [{ contextWindowUsedTokens: 3, contextWindowMaxTokens: 10 }],
+  );
+
+  tracker.refreshContext("s1");
+  await settle();
+  assert.equal(events.filter((event) => event.type === "session.notice").length, 1);
+});
+
+test("a new effective name publishes one more notice", async () => {
+  const tracker = new GrokUsageTracker({
+    command: "grok",
+    runUsage: async () => "",
+  });
+  let pass = 0;
+  tracker.rememberRequest("s1", async () => {
+    pass += 1;
+    if (pass === 1) {
+      return { result: { agentName: "named-agent", context: { used: 3, total: 10 } } };
+    }
+    return { result: { agentName: "user-agent", context: { used: 4, total: 10 } } };
+  });
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+  assert.equal(events.filter((event) => event.type === "session.notice").length, 1);
+  tracker.refreshContext("s1");
+  await settle();
+  assert.equal(events.filter((event) => event.type === "session.notice").length, 2);
+  assert.match(events.at(-1).notice.description, /user-agent/);
+});
+
+test("session info without agentName publishes no profile notice", async () => {
+  const tracker = new GrokUsageTracker({
+    command: "grok",
+    runUsage: async () => "",
+  });
+  tracker.rememberRequest("s1", async () => ({
+    result: { context: { used: 1, total: 10 } },
+  }));
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+  assert.equal(events.filter((event) => event.type === "session.notice").length, 0);
 });

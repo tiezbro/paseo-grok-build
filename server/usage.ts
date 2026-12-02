@@ -6,6 +6,7 @@ import type {
   ProviderConnection,
   ProviderEvent,
   ProviderMetric,
+  ProviderNotice,
   ProviderUsage,
 } from "@getpaseo/plugin/server/provider";
 
@@ -46,11 +47,13 @@ interface SessionState {
   summaryKey?: string;
   summaryRefreshing?: boolean;
   summaryAgain?: boolean;
+  profileKey?: string;
 }
 
 export type GrokUsageUpdate =
   | { type: "usage"; sessionId: string; usage: ProviderUsage }
-  | { type: "metrics"; sessionId: string; metrics: readonly ProviderMetric[] };
+  | { type: "metrics"; sessionId: string; metrics: readonly ProviderMetric[] }
+  | { type: "notice"; sessionId: string; notice: ProviderNotice };
 
 export interface GrokUsageTrackerOptions {
   command: string;
@@ -162,6 +165,20 @@ export function parseSessionUsage(output: string): GrokSessionUsage | null {
   return Object.keys(usage).length > 0 ? usage : null;
 }
 
+export function agentNameFromSessionInfo(payload: unknown): string | undefined {
+  return text(unwrapResult(payload)?.agentName);
+}
+
+export function agentProfileNotice(agentName: string): Omit<ProviderNotice, "id"> | null {
+  const name = agentName.trim();
+  if (!name) return null;
+  return {
+    severity: "info",
+    title: "Grok agent profile",
+    description: `This session runs the "${name}" agent profile.`,
+  };
+}
+
 export function contextFromSessionInfo(payload: unknown): GrokContextReading | null {
   const root = unwrapResult(payload);
   const context = record(root?.context) ?? root;
@@ -194,6 +211,7 @@ export class GrokUsageTracker {
   private readonly sessions = new Map<string, SessionState>();
   private readonly listeners = new Set<(update: GrokUsageUpdate) => void>();
   private readonly options: GrokUsageTrackerOptions;
+  private profileSequence = 0;
 
   constructor(options: GrokUsageTrackerOptions) {
     this.options = options;
@@ -278,6 +296,7 @@ export class GrokUsageTracker {
     void request("_x.ai/session/info", { sessionId: nativeSessionId })
       .then((payload) => {
         if (!this.sessions.has(sessionId)) return;
+        this.publishAgentProfile(sessionId, payload);
         const reading = contextFromSessionInfo(payload);
         if (reading) this.publishContext(sessionId, reading);
         else this.publishContextUnavailable(sessionId);
@@ -332,6 +351,23 @@ export class GrokUsageTracker {
       this.sessions.set(sessionId, state);
     }
     return state;
+  }
+
+  private publishAgentProfile(sessionId: string, payload: unknown): void {
+    const state = this.state(sessionId);
+    const agentName = agentNameFromSessionInfo(payload);
+    if (!agentName) return;
+    const key = agentName.trim();
+    if (!key || state.profileKey === key) return;
+    state.profileKey = key;
+    const notice = agentProfileNotice(agentName);
+    if (!notice) return;
+    this.profileSequence += 1;
+    this.publish({
+      type: "notice",
+      sessionId,
+      notice: { id: `grok-agent-profile-${this.profileSequence}`, ...notice },
+    });
   }
 
   private publishContextUnavailable(sessionId: string): void {
@@ -407,8 +443,10 @@ export function attachUsageEvents(
   const deliver = (update: GrokUsageUpdate) => {
     if (update.type === "usage") {
       publish({ type: "session.usage", sessionId: update.sessionId, usage: update.usage });
-    } else {
+    } else if (update.type === "metrics") {
       publish({ type: "session.metrics", sessionId: update.sessionId, metrics: update.metrics });
+    } else {
+      publish({ type: "session.notice", sessionId: update.sessionId, notice: update.notice });
     }
   };
 
@@ -437,6 +475,10 @@ export function attachUsageEvents(
   };
 
   const unsubscribeTracker = tracker.subscribe((update) => {
+    if (update.type === "notice") {
+      deliver(update);
+      return;
+    }
     if (!opened.has(update.sessionId) || !delivered.has(update.sessionId)) {
       const pending = queued.get(update.sessionId) ?? [];
       pending.push(update);
