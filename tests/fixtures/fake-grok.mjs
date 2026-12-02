@@ -71,6 +71,18 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
 
+  if (message.method === "session/set_mode") {
+    send({ id: message.id, result: {} });
+    send({
+      method: "session/update",
+      params: {
+        sessionId,
+        update: { sessionUpdate: "current_mode_update", currentModeId: message.params?.modeId },
+      },
+    });
+    return;
+  }
+
   if (message.method === "session/prompt") {
     promptRequestId = message.id;
     promptCount += 1;

@@ -1,11 +1,8 @@
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
-import {
-  createQuestionBridge,
-  questionCatalogCacheKey,
-  wrapQuestionConnection,
-} from "./questions.ts";
+import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
+import { QUESTION_METHODS, questionCatalogCacheKey, wrapQuestionConnection } from "./questions.ts";
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
@@ -32,7 +29,10 @@ export function createGrokBuildProvider(): ProviderRegistration {
         command: request.launch?.command ?? COMMAND[0],
         env: { ...process.env, ...(request.launch?.env ?? {}) },
       });
-      const bridge = await createQuestionBridge(request.launch);
+      const bridge = await createAcpLaunchBridge({
+        launch: request.launch,
+        methods: QUESTION_METHODS,
+      });
       try {
         const acp = runAcpProvider({
           ...providerOptions,
@@ -42,7 +42,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
         const connection = await acp.connect({ ...request, launch: undefined });
         const wrapped = wrapQuestionConnection(
           attachUsageEvents(connection, tracker),
-          bridge.control,
+          bridge,
         );
         return {
           ...wrapped,
