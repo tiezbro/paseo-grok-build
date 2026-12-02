@@ -8,8 +8,9 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true
   },
-  "include": ["index.server.ts", "server/**/*.ts"]
+  "include": ["index.server.ts", "server/**/*.ts", "shared/**/*.ts"]
 }
