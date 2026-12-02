@@ -10,6 +10,7 @@ import { attachPlanBridge, PLAN_METHODS } from "./plan-bridge.ts";
 import { QUESTION_METHODS, wrapQuestionConnection } from "./questions.ts";
 import { GrokRetryProjector } from "./retry.ts";
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
+import { createToolDetailTransformer } from "./tool-detail.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
 
@@ -86,6 +87,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
             createRulesTransformer(),
             createUsageTransformer(tracker),
             plan.transformer,
+            createToolDetailTransformer(),
             createConfigErrorTransformer(),
           ],
         });
