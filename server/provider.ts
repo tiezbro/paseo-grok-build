@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
@@ -20,12 +22,12 @@ export function createGrokBuildProvider(): ProviderRegistration {
     catalogRefresh: "on_demand",
     async getCatalogCacheKey(options) {
       const launch = options.launch;
-      return JSON.stringify([
-        "grok-build/plan-review/1",
-        launch?.command ?? null,
-        launch?.args ?? null,
-        launch?.env ? Object.entries(launch.env).sort() : null,
-      ]);
+      const env = launch?.env ? Object.entries(launch.env).sort() : null;
+      return createHash("sha256")
+        .update(
+          JSON.stringify(["grok-build/plan-review/1", launch?.command ?? null, launch?.args ?? null, env]),
+        )
+        .digest("hex");
     },
     async connect(request) {
       const bridge = createPlanBridge(request.launch);
