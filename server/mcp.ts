@@ -83,6 +83,7 @@ type ParsedAnswer =
 export function attachMcpBridge(bridge: AcpLaunchBridge): McpBridge {
   const pendingByVendor = new Map<string, PendingElicit>();
   const pendingByPermission = new Map<string, PendingElicit>();
+  const settledPermissions = new Set<string>();
   const acceptedUrl = new Map<string, PendingElicit>();
   const boundaryByNative = new Map<string, string>();
   const listeners = new Set<(event: ProviderEvent) => void>();
@@ -95,9 +96,7 @@ export function attachMcpBridge(bridge: AcpLaunchBridge): McpBridge {
   };
 
   const boundarySession = (nativeSessionId: string | undefined): string | undefined => {
-    if (nativeSessionId && boundaryByNative.has(nativeSessionId)) {
-      return boundaryByNative.get(nativeSessionId);
-    }
+    if (nativeSessionId) return boundaryByNative.get(nativeSessionId);
     if (boundaryByNative.size === 1) return [...boundaryByNative.values()][0];
     return undefined;
   };
@@ -126,7 +125,10 @@ export function attachMcpBridge(bridge: AcpLaunchBridge): McpBridge {
   const release = (pending: PendingElicit, state: "answered" | "expired"): void => {
     pending.state = state;
     pendingByVendor.delete(pending.vendorId);
-    if (pending.permissionId) pendingByPermission.delete(pending.permissionId);
+    if (pending.permissionId) {
+      settledPermissions.add(pending.permissionId);
+      pendingByPermission.delete(pending.permissionId);
+    }
   };
 
   const expire = (pending: PendingElicit, reason: string): void => {
@@ -401,13 +403,29 @@ export function attachMcpBridge(bridge: AcpLaunchBridge): McpBridge {
           if (input.type === "session.permission") {
             const pending = pendingByPermission.get(input.permissionId);
             if (pending) {
+              const expectedSession = boundarySession(pending.nativeSessionId);
+              if (input.sessionId !== expectedSession) {
+                notify(
+                  pending.nativeSessionId,
+                  "warning",
+                  "MCP form answer rejected",
+                  "The answer belongs to another session; the form is still waiting.",
+                );
+                return;
+              }
               if (pending.state !== "pending") {
-                await connection.send(input);
+                notify(
+                  pending.nativeSessionId,
+                  "warning",
+                  "MCP form answer ignored",
+                  "The form is no longer active; the answer was not delivered.",
+                );
                 return;
               }
               const result = settleElicit(pending, input.response);
               if (!result.ok) {
                 bridge.hold(pending.vendorId);
+                settledPermissions.add(input.permissionId);
                 pendingByPermission.delete(input.permissionId);
                 await connection.send({
                   ...input,
@@ -426,6 +444,15 @@ export function attachMcpBridge(bridge: AcpLaunchBridge): McpBridge {
                 ...input,
                 response: syntheticPermissionResponse(input.response),
               });
+              return;
+            }
+            if (settledPermissions.has(input.permissionId)) {
+              notify(
+                undefined,
+                "warning",
+                "MCP form answer ignored",
+                "The form is no longer active; the answer was not delivered.",
+              );
               return;
             }
           }
@@ -457,6 +484,7 @@ export function attachMcpBridge(bridge: AcpLaunchBridge): McpBridge {
           }
           pendingByVendor.clear();
           pendingByPermission.clear();
+          settledPermissions.clear();
           acceptedUrl.clear();
           listeners.clear();
           return connection.close();
@@ -470,6 +498,7 @@ export function attachMcpBridge(bridge: AcpLaunchBridge): McpBridge {
       }
       pendingByVendor.clear();
       pendingByPermission.clear();
+      settledPermissions.clear();
       acceptedUrl.clear();
       listeners.clear();
     },

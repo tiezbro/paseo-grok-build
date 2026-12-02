@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -309,7 +309,7 @@ test("two sessions keep their own MCP answer", async () => {
   const second = "paseo-session-2";
   try {
     const secondDir = join(dir, "two");
-    (await import("node:fs")).mkdirSync(secondDir, { recursive: true });
+    mkdirSync(secondDir, { recursive: true });
     await connection.send({
       type: "session.open",
       requestId: "open-2",
@@ -370,6 +370,151 @@ test("two sessions keep their own MCP answer", async () => {
       .filter(Boolean)
       .sort();
     assert.deepEqual(answers, ["Ada", "Bob"]);
+  } finally {
+    await connection.close();
+  }
+});
+
+
+test("an answer must come from the owning session", async () => {
+  const { connection, events, dir } = await openProvider("form");
+  const second = "paseo-session-2";
+  try {
+    const secondDir = join(dir, "two");
+    mkdirSync(secondDir, { recursive: true });
+    await connection.send({
+      type: "session.open",
+      requestId: "open-2",
+      sessionId: second,
+      config: { cwd: secondDir, env: {}, mcpServers: {}, settings: {}, persist: false },
+      history: "skip",
+    });
+    await waitFor(events, (event) => event.type === "session.ready" && event.requestId === "open-2");
+    await prompt(connection);
+    await prompt(connection, second);
+    const first = await waitFor(
+      events,
+      (event) => event.type === "session.permission" && event.sessionId === "paseo-session-1",
+    );
+    const secondPermission = await waitFor(
+      events,
+      (event) => event.type === "session.permission" && event.sessionId === second,
+    );
+    await connection.send({
+      type: "session.permission",
+      sessionId: second,
+      permissionId: first.request.id,
+      response: {
+        behavior: "allow",
+        updatedInput: { answers: { Name: "Mallory", Count: "2", Confirm: "yes", Color: "red" } },
+      },
+    });
+    await waitFor(
+      events,
+      (event) => event.type === "session.notice" && event.notice.title === "MCP form answer rejected",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(
+      logFiles(dir).some((entries) =>
+        entries.some(
+          (entry) =>
+            entry.direction === "in" &&
+            typeof entry.message?.id === "number" &&
+            entry.message.id >= 901 &&
+            entry.message.result?.content?.name === "Mallory",
+        ),
+      ),
+      false,
+    );
+    assert.equal(
+      events.some(
+        (event) =>
+          event.type === "session.permission_resolved" &&
+          event.permissionId === first.request.id,
+      ),
+      false,
+    );
+
+    await connection.send({
+      type: "session.permission",
+      sessionId: "paseo-session-1",
+      permissionId: first.request.id,
+      response: {
+        behavior: "allow",
+        updatedInput: { answers: { Name: "Alice", Count: "3", Confirm: "yes", Color: "blue" } },
+      },
+    });
+    await waitFor(
+      events,
+      (event) =>
+        event.type === "session.turn" &&
+        event.state === "completed" &&
+        event.sessionId === "paseo-session-1",
+    );
+    const aliceAccepted = () =>
+      logFiles(dir).filter((entries) =>
+        entries.some(
+          (entry) =>
+            entry.direction === "in" &&
+            typeof entry.message?.id === "number" &&
+            entry.message.id >= 901 &&
+            entry.message.result?.content?.name === "Alice",
+        ),
+      ).length;
+    assert.equal(aliceAccepted(), 1);
+
+    await connection.send({
+      type: "session.permission",
+      sessionId: "paseo-session-1",
+      permissionId: first.request.id,
+      response: {
+        behavior: "allow",
+        updatedInput: { answers: { Name: "Grace", Count: "4", Confirm: "no", Color: "green" } },
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(aliceAccepted(), 1);
+    assert.equal(
+      logFiles(dir).some((entries) =>
+        entries.some(
+          (entry) =>
+            entry.direction === "in" &&
+            typeof entry.message?.id === "number" &&
+            entry.message.id >= 901 &&
+            entry.message.result?.content?.name === "Grace",
+        ),
+      ),
+      false,
+    );
+
+    await connection.send({
+      type: "session.permission",
+      sessionId: second,
+      permissionId: secondPermission.request.id,
+      response: {
+        behavior: "allow",
+        updatedInput: { answers: { Name: "Bobby", Count: "8", Confirm: "no", Color: "green" } },
+      },
+    });
+    await waitFor(
+      events,
+      (event) =>
+        event.type === "session.turn" &&
+        event.state === "completed" &&
+        event.sessionId === second,
+    );
+    assert.equal(
+      logFiles(dir).some((entries) =>
+        entries.some(
+          (entry) =>
+            entry.direction === "in" &&
+            typeof entry.message?.id === "number" &&
+            entry.message.id >= 901 &&
+            entry.message.result?.content?.name === "Bobby",
+        ),
+      ),
+      true,
+    );
   } finally {
     await connection.close();
   }
