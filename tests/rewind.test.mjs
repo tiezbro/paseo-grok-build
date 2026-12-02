@@ -4,11 +4,13 @@ import test from "node:test";
 import {
   attachRewindEvents,
   createRewindTransformer,
+  interpretFileRewindPreview,
   liveGrokSession,
   liveGrokSessionByNative,
   nativeForkTitle,
   parseRevertToken,
   parseRewindPoints,
+  parseRewindResult,
   promptPreview,
   resolveRewindTarget,
 } from "../server/rewind.ts";
@@ -61,18 +63,18 @@ function openSession(fake, request, sessionId = "s1", nativeSessionId = "native-
   return { connection, events };
 }
 
-function prompt(connection, text, clientMessageId) {
+function prompt(connection, text, clientMessageId, sessionId = "s1") {
   return connection.send({
     type: "session.prompt",
-    sessionId: "s1",
+    sessionId,
     prompt: { clientMessageId, delivery: "auto", input: { type: "message", content: [{ type: "text", text }] } },
   });
 }
 
-function userMessage(fake, text, clientMessageId) {
+function userMessage(fake, text, clientMessageId, sessionId = "s1") {
   fake.emit({
     type: "timeline.item",
-    sessionId: "s1",
+    sessionId,
     item: { type: "user_message", id: clientMessageId, clientMessageId, text },
   });
 }
@@ -108,6 +110,89 @@ const POINTS = {
     { prompt_index: 1, prompt_preview: "second prompt" },
   ],
 };
+
+test("interpretFileRewindPreview treats empty failure as preflight failure", () => {
+  assert.deepEqual(interpretFileRewindPreview(parseRewindResult({ success: false, conflicts: [] })), {
+    kind: "failed",
+    message: "Grok did not complete the rewind preview. No files were changed. Try again.",
+  });
+  assert.deepEqual(
+    interpretFileRewindPreview(
+      parseRewindResult({ success: false, conflicts: [], error: "disk full" }),
+    ),
+    { kind: "failed", message: "disk full" },
+  );
+});
+
+test("interpretFileRewindPreview treats Grok clean_files preview as ready", () => {
+  assert.deepEqual(
+    interpretFileRewindPreview(
+      parseRewindResult({
+        success: false,
+        conflicts: [],
+        clean_files: ["proof.txt"],
+        error: null,
+      }),
+    ),
+    { kind: "ready" },
+  );
+});
+
+test("a failed preview with no conflicts never calls force execute", async () => {
+  const calls = [];
+  const request = async (method, params) => {
+    calls.push({ method, params });
+    if (method === "_x.ai/rewind/points") return POINTS;
+    return { success: false, conflicts: [] };
+  };
+  const fake = fakeConnection();
+  const { connection, events } = openSession(fake, request);
+  await prompt(connection, "first prompt", "m1");
+  userMessage(fake, "first prompt", "m1");
+  await rewindRequest(connection, { promptIndex: 0, preview: "first prompt" }, "files");
+  await settle();
+  assert.equal(
+    calls.filter((call) => call.method === "_x.ai/rewind/execute" && call.params.force).length,
+    0,
+  );
+  assert.equal(events.some((event) => event.type === "request.failed"), true);
+});
+
+test("confirm path rejects an empty failure preview before force execute", async () => {
+  let forced = 0;
+  let pass = 0;
+  const request = async (method, params) => {
+    if (method === "_x.ai/rewind/points") return POINTS;
+    if (params.force) {
+      forced += 1;
+      return { success: true, conflicts: [] };
+    }
+    pass += 1;
+    if (pass === 1) {
+      return {
+        success: false,
+        conflicts: [{ path: "proof.txt", conflict_type: "modified_externally" }],
+      };
+    }
+    return { success: false, conflicts: [] };
+  };
+  const fake = fakeConnection();
+  const { connection, events } = openSession(fake, request);
+  await prompt(connection, "first prompt", "m1");
+  userMessage(fake, "first prompt", "m1");
+  await rewindRequest(connection, { promptIndex: 0, preview: "first prompt" }, "files");
+  await settle();
+  const permission = events.find((event) => event.type === "session.permission");
+  await permissionResponse(connection, permission.request.id, "allow", "rewind-overwrite");
+  await settle();
+  assert.equal(forced, 0);
+  assert.equal(
+    events.some(
+      (event) => event.type === "request.failed" && /preview|changed/i.test(event.error?.message ?? ""),
+    ),
+    true,
+  );
+});
 
 test("prompt previews match Grok's first line and truncation", () => {
   assert.equal(promptPreview("  first line\nsecond"), "first line");
@@ -150,12 +235,13 @@ test("rewind points and targets come from the native session", () => {
 });
 
 test("a live prompt gets a revert token in prompt order", async () => {
+  const sessionId = "live-prompt-order";
   const fake = fakeConnection();
-  const { connection, events } = openSession(fake, async () => POINTS);
-  await prompt(connection, "first prompt", "m1");
-  userMessage(fake, "first prompt", "m1");
-  await prompt(connection, "second prompt", "m2");
-  userMessage(fake, "second prompt", "m2");
+  const { connection, events } = openSession(fake, async () => POINTS, sessionId);
+  await prompt(connection, "first prompt", "m1", sessionId);
+  userMessage(fake, "first prompt", "m1", sessionId);
+  await prompt(connection, "second prompt", "m2", sessionId);
+  userMessage(fake, "second prompt", "m2", sessionId);
 
   assert.deepEqual(connection.capabilities, [
     "session.metrics",

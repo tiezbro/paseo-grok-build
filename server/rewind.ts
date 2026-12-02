@@ -44,8 +44,15 @@ interface RewindPoint {
 interface RewindResult {
   success: boolean;
   conflictFiles: string[];
+  cleanFiles: string[];
+  revertedFiles: string[];
   error?: string;
 }
+
+export type FileRewindPreviewKind = "conflicts" | "ready" | "failed";
+
+const PREVIEW_INCOMPLETE_ERROR =
+  "Grok did not complete the rewind preview. No files were changed. Try again.";
 
 interface ConflictConfirmation {
   permissionId: string;
@@ -138,22 +145,53 @@ export function resolveRewindTarget(token: RevertToken, points: RewindPoint[] | 
   );
 }
 
-function parseRewindResult(payload: unknown): RewindResult {
-  const root = unwrapResult(payload);
-  if (!root) return { success: false, conflictFiles: [], error: "Grok returned no rewind result" };
-  const conflictsValue = root.conflicts;
-  const conflictFiles: string[] = [];
-  if (Array.isArray(conflictsValue)) {
-    for (const conflict of conflictsValue) {
-      const entry = record(conflict);
-      const path = text(entry?.path);
-      if (path) conflictFiles.push(path);
+function pathList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const paths: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string" && item.length > 0) {
+      paths.push(item);
+      continue;
     }
+    const path = text(record(item)?.path);
+    if (path) paths.push(path);
+  }
+  return paths;
+}
+
+export function parseRewindResult(payload: unknown): RewindResult {
+  const root = unwrapResult(payload);
+  if (!root) {
+    return {
+      success: false,
+      conflictFiles: [],
+      cleanFiles: [],
+      revertedFiles: [],
+      error: "Grok returned no rewind result",
+    };
   }
   return {
     success: root.success === true,
-    conflictFiles,
+    conflictFiles: pathList(root.conflicts),
+    cleanFiles: pathList(root.clean_files),
+    revertedFiles: pathList(root.reverted_files),
     error: text(root.error),
+  };
+}
+
+/** Classify a non-forced `_x.ai/rewind/execute` reply per Grok 1.0.97 preview shapes. */
+export function interpretFileRewindPreview(preview: RewindResult):
+  | { kind: "conflicts"; files: string[] }
+  | { kind: "ready" }
+  | { kind: "failed"; message: string } {
+  if (preview.conflictFiles.length > 0) {
+    return { kind: "conflicts", files: preview.conflictFiles };
+  }
+  if (preview.success) return { kind: "ready" };
+  if (preview.cleanFiles.length > 0 || preview.revertedFiles.length > 0) return { kind: "ready" };
+  return {
+    kind: "failed",
+    message: preview.error ?? PREVIEW_INCOMPLETE_ERROR,
   };
 }
 
@@ -286,11 +324,12 @@ export class GrokRewindSession {
         return;
       }
       const preview = await this.execute(target, input.scope, false);
-      if (preview.conflictFiles.length > 0) {
-        this.askForConfirmation(input, publish, target, input.scope, preview.conflictFiles);
+      const interpretation = interpretFileRewindPreview(preview);
+      if (interpretation.kind === "conflicts") {
+        this.askForConfirmation(input, publish, target, input.scope, interpretation.files);
         return;
       }
-      if (preview.error) throw new Error(preview.error);
+      if (interpretation.kind === "failed") throw new Error(interpretation.message);
       const result = await this.execute(target, input.scope, true);
       this.assertExecuted(result);
       complete();
@@ -392,16 +431,16 @@ export class GrokRewindSession {
   private async executeConfirmed(pending: ConflictConfirmation): Promise<void> {
     try {
       const preview = await this.execute(pending.target, pending.scope, false);
-      const newFiles = preview.conflictFiles.filter((file) => !pending.files.has(file));
-      if (newFiles.length > 0) {
-        throw new Error(
-          `Files changed after confirmation: ${newFiles.join(", ")}. Start the rewind again to review the new conflict set.`,
-        );
+      const interpretation = interpretFileRewindPreview(preview);
+      if (interpretation.kind === "failed") throw new Error(interpretation.message);
+      if (interpretation.kind === "conflicts") {
+        const newFiles = interpretation.files.filter((file) => !pending.files.has(file));
+        if (newFiles.length > 0) {
+          throw new Error(
+            `Files changed after confirmation: ${newFiles.join(", ")}. Start the rewind again to review the new conflict set.`,
+          );
+        }
       }
-      const staleConflicts =
-        preview.conflictFiles.length > 0 &&
-        preview.conflictFiles.every((file) => pending.files.has(file));
-      if (preview.error && !staleConflicts) throw new Error(preview.error);
       const result = await this.execute(pending.target, pending.scope, true);
       this.assertExecuted(result);
       pending.publish({ type: "request.completed", requestId: pending.input.requestId });
