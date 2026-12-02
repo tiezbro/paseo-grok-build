@@ -1,6 +1,7 @@
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
+import { createGrokBuildInstallation } from "./installation.ts";
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
@@ -22,6 +23,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
   });
   return {
     ...base,
+    installation: createGrokBuildInstallation(),
     async connect(request) {
       const tracker = new GrokUsageTracker({
         command: request.launch?.command ?? COMMAND[0],
