@@ -32,16 +32,6 @@ export interface GrokContextReading {
   maxTokens: number;
 }
 
-export type GrokUsageTrace =
-  | {
-      type: "info";
-      sessionId: string;
-      nativeSessionId: string;
-      payload: unknown;
-      reading: GrokContextReading | null;
-    }
-  | { type: "info_error"; sessionId: string; nativeSessionId: string; error: string }
-  | { type: "usage"; sessionId: string; nativeSessionId: string; usage: ProviderUsage };
 
 type JsonRecord = Record<string, unknown>;
 
@@ -66,7 +56,6 @@ export interface GrokUsageTrackerOptions {
   command: string;
   env?: NodeJS.ProcessEnv;
   runUsage?: (nativeSessionId: string) => Promise<string>;
-  trace?: (entry: GrokUsageTrace) => void;
 }
 
 function record(value: unknown): JsonRecord | null {
@@ -290,22 +279,10 @@ export class GrokUsageTracker {
       .then((payload) => {
         if (!this.sessions.has(sessionId)) return;
         const reading = contextFromSessionInfo(payload);
-        this.options.trace?.({
-          type: "info",
-          sessionId,
-          nativeSessionId,
-          payload,
-          reading,
-        });
         if (reading) this.publishContext(sessionId, reading);
+        else this.publishContextUnavailable(sessionId);
       })
-      .catch((error: unknown) => {
-        this.options.trace?.({
-          type: "info_error",
-          sessionId,
-          nativeSessionId,
-          error: error instanceof Error ? error.message : String(error),
-        });
+      .catch(() => {
         this.publishContextUnavailable(sessionId);
       })
       .finally(() => {
@@ -364,12 +341,6 @@ export class GrokUsageTracker {
     const key = JSON.stringify(usage);
     if (key === state.contextKey) return;
     state.contextKey = key;
-    this.options.trace?.({
-      type: "usage",
-      sessionId,
-      nativeSessionId: state.nativeSessionId ?? "",
-      usage,
-    });
     this.publish({ type: "usage", sessionId, usage });
   }
 
@@ -383,12 +354,6 @@ export class GrokUsageTracker {
     const key = JSON.stringify(usage);
     if (key === state.contextKey) return;
     state.contextKey = key;
-    this.options.trace?.({
-      type: "usage",
-      sessionId,
-      nativeSessionId: state.nativeSessionId ?? "",
-      usage,
-    });
     this.publish({ type: "usage", sessionId, usage });
   }
 

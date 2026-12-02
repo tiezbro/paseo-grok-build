@@ -421,32 +421,10 @@ test("the session summary is cumulative and not repeated for the same totals", a
   ]);
 });
 
-test("trace records the official info and the usage sent to Paseo", async () => {
-  const entries = [];
-  const tracker = new GrokUsageTracker({
-    command: "grok",
-    runUsage: async () => "",
-    trace: (entry) => entries.push(entry),
-  });
-  tracker.rememberRequest("s1", async () => ({ result: { context: { used: 500, total: 4096 } } }));
-  const fake = fakeConnection();
-  openSession(tracker, fake);
-  tracker.rememberNativeSession("s1", "native-1");
-  await settle();
-  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
-
-  const info = entries.filter((entry) => entry.type === "info").at(-1);
-  const usage = entries.filter((entry) => entry.type === "usage").at(-1);
-  assert.deepEqual(info.reading, { usedTokens: 500, maxTokens: 4096 });
-  assert.deepEqual(usage.usage, { contextWindowUsedTokens: 500, contextWindowMaxTokens: 4096 });
-});
 
 test("a failed refresh clears a previous context without inventing a zero", async () => {
   let fail = false;
-  const tracker = new GrokUsageTracker({
-    command: "grok",
-    runUsage: async () => "",
-  });
+  const tracker = new GrokUsageTracker({ command: "grok", runUsage: async () => "" });
   tracker.rememberRequest("s1", async () => {
     if (fail) throw new Error("Method not found");
     return { result: { context: { used: 500, total: 4096 } } };
@@ -479,4 +457,46 @@ test("a failed refresh clears a previous context without inventing a zero", asyn
   const cleared = events.filter((event) => event.type === "session.usage").at(-1);
   assert.deepEqual(cleared.usage, { inputTokens: 11, outputTokens: 7, cachedInputTokens: 3 });
   assert.equal("contextWindowUsedTokens" in cleared.usage, false);
+});
+
+test("an incomplete success response clears the previous context and later values restore", async () => {
+  const responses = [
+    { result: { context: { used: 37, total: 100 } } },
+    { result: { context: { total: 100 } } },
+    { result: { context: { used: 0, total: 100 } } },
+    { result: { context: { used: 37, total: 100 } } },
+  ];
+  let index = 0;
+  const tracker = new GrokUsageTracker({ command: "grok", runUsage: async () => "" });
+  tracker.rememberRequest("s1", async () => responses[Math.min(index++, responses.length - 1)]);
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
+  tracker.rememberNativeSession("s1", "native-1");
+  await new Promise(setImmediate);
+  tracker.refreshContext("s1");
+  await settle();
+  const cleared = events.filter((event) => event.type === "session.usage").at(-1);
+  assert.deepEqual(cleared.usage, {});
+  assert.equal("contextWindowUsedTokens" in cleared.usage, false);
+
+  tracker.refreshContext("s1");
+  await settle();
+  const zero = events.filter((event) => event.type === "session.usage").at(-1);
+  assert.deepEqual(zero.usage, { contextWindowUsedTokens: 0, contextWindowMaxTokens: 100 });
+
+  tracker.refreshContext("s1");
+  await settle();
+  const restored = events.filter((event) => event.type === "session.usage").at(-1);
+  assert.deepEqual(restored.usage, { contextWindowUsedTokens: 37, contextWindowMaxTokens: 100 });
+});
+
+test("an incomplete first response stays unavailable without publishing a zero", async () => {
+  const tracker = trackerWith(async () => ({ result: { context: { total: 100 } } }));
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+  assert.equal(events.some((event) => event.type === "session.usage"), false);
 });
