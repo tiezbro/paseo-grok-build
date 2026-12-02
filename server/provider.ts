@@ -3,11 +3,16 @@ import { createHash } from "node:crypto";
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
-import { createPlanBridge } from "./plan-bridge.ts";
+import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
+import { attachPlanBridge, PLAN_METHODS } from "./plan-bridge.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
 
-const DESCRIPTION = "The official Grok Build CLI through its native ACP stdio server";
+const providerOptions = {
+  id: "grok-build",
+  label: "Grok Build",
+  description: "The official Grok Build CLI through its native ACP stdio server",
+} as const;
 
 export function startupFailureMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -15,10 +20,9 @@ export function startupFailureMessage(error: unknown): string {
 
 export function createGrokBuildProvider(): ProviderRegistration {
   return {
-    id: "grok-build",
-    label: "Grok Build",
-    description: DESCRIPTION,
-    command: [...COMMAND],
+    ...providerOptions,
+    command: COMMAND,
+    launchWrap: true,
     catalogRefresh: "on_demand",
     async getCatalogCacheKey(options) {
       const launch = options.launch;
@@ -30,17 +34,33 @@ export function createGrokBuildProvider(): ProviderRegistration {
         .digest("hex");
     },
     async connect(request) {
-      const bridge = createPlanBridge(request.launch);
-      const provider = runAcpProvider({
-        id: "grok-build",
-        label: "Grok Build",
-        description: DESCRIPTION,
-        connector: () => bridge.connector(),
-        transformers: [bridge.transformer],
+      const bridge = await createAcpLaunchBridge({
+        launch: request.launch,
+        methods: PLAN_METHODS,
       });
+      const plan = attachPlanBridge(bridge);
       try {
-        return bridge.wrap(await provider.connect(request));
+        const acp = runAcpProvider({
+          ...providerOptions,
+          command: bridge.command,
+          transformers: [plan.transformer],
+        });
+        const connection = await acp.connect({ ...request, launch: undefined });
+        const wrapped = plan.wrap(connection);
+        return {
+          ...wrapped,
+          async close() {
+            try {
+              await wrapped.close();
+            } finally {
+              plan.close();
+              await bridge.close();
+            }
+          },
+        };
       } catch (error) {
+        plan.close();
+        await bridge.close().catch(() => undefined);
         throw new Error(startupFailureMessage(error));
       }
     },

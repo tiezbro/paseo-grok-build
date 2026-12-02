@@ -1,19 +1,19 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
-
-import type { AcpStream, AcpStreamMessage, AcpTransformer } from "@getpaseo/plugin/server/acp";
+import type { AcpStreamMessage, AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type {
   ProviderConfigState,
   ProviderConnection,
   ProviderEvent,
   ProviderInput,
-  ProviderLaunch,
   ProviderMode,
 } from "@getpaseo/plugin/server/provider";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
 
-const DEFAULT_COMMAND = ["grok", "agent", "stdio"] as const;
+import {
+  CURRENT_SESSION_ID,
+  type AcpLaunchBridge,
+  type VendorNotification,
+  type VendorRequest,
+} from "./acp-launch-bridge.ts";
 
 const MODES: readonly ProviderMode[] = [
   { id: "plan", label: "Plan", description: "Research and propose a plan before changing files" },
@@ -29,27 +29,22 @@ const PLAN_OPTIONS = [
 
 const GENERIC_DENIALS = new Set(["Denied by user", "Dismissed by user"]);
 
-interface WireMessage {
-  jsonrpc: "2.0";
-  id?: string | number | null;
-  method?: string;
-  params?: unknown;
-  result?: unknown;
-  error?: { code: number; message: string; data?: unknown };
-}
+export const PLAN_METHODS = ["_x.ai/exit_plan_mode", "x.ai/exit_plan_mode"] as const;
 
 type PlanOutcome = "approved" | "cancelled" | "abandoned";
 
 interface PlanPermission {
-  sessionId: string;
+  vendorId: string;
   permissionId: string;
+  nativeSessionId: string | undefined;
   planText: string | null;
   feedback?: string;
 }
 
-interface PendingPlan {
-  agentRequestId: string | number;
-  permission: PlanPermission;
+export interface PlanBridge {
+  transformer: AcpTransformer;
+  wrap(connection: ProviderConnection): ProviderConnection;
+  close(): void;
 }
 
 function isJsonObject(value: unknown): value is Record<string, unknown> {
@@ -71,42 +66,58 @@ function permissionIdFor(toolCallId: string): string {
   return `permission:${toolCallId}`;
 }
 
-function planKey(sessionId: string, permissionId: string): string {
-  return `${sessionId}\u0000${permissionId}`;
+function outcomeFor(response: {
+  behavior: "allow" | "deny";
+  selectedActionId?: string;
+}): PlanOutcome {
+  if (response.selectedActionId === "abandon") return "abandoned";
+  if (response.selectedActionId === "reject" || response.behavior === "deny") return "cancelled";
+  return "approved";
 }
 
-export interface PlanBridge {
-  connector(): Promise<AcpStream>;
-  transformer: AcpTransformer;
-  wrap(connection: ProviderConnection): ProviderConnection;
+function feedbackFor(response: {
+  behavior: "allow" | "deny";
+  message?: string;
+}): string | undefined {
+  const message = response.message?.trim();
+  return message && !GENERIC_DENIALS.has(message) ? message : undefined;
 }
 
-export function createPlanBridge(launch?: ProviderLaunch): PlanBridge {
-  const boundaryToNative = new Map<string, string>();
-  const nativeModes = new Map<string, string>();
+export function attachPlanBridge(bridge: AcpLaunchBridge): PlanBridge {
   const plans = new Map<string, PlanPermission>();
-  const inputContext = new AsyncLocalStorage<ProviderInput>();
-  let permissionSequence = 0;
+  const planByVendor = new Map<string, PlanPermission>();
+  const modeByNative = new Map<string, string>();
+  const nativeByBoundary = new Map<string, string>();
+  const boundaryByNative = new Map<string, string>();
+  const lastConfigs = new Map<string, ProviderConfigState>();
+  const listeners = new Set<(event: ProviderEvent) => void>();
+  let closed = false;
 
-  const nativeFor = (sessionId: string): string | undefined => boundaryToNative.get(sessionId);
-
-  const bind = (sessionId: string, nativeSessionId: string): void => {
-    boundaryToNative.set(sessionId, nativeSessionId);
+  const emit = (event: ProviderEvent): void => {
+    for (const listener of listeners) listener(event);
   };
 
-  const setMode = (nativeSessionId: string, mode: string): void => {
-    nativeModes.set(nativeSessionId, mode);
+  const bind = (boundarySessionId: string, nativeSessionId: string): void => {
+    nativeByBoundary.set(boundarySessionId, nativeSessionId);
+    boundaryByNative.set(nativeSessionId, boundarySessionId);
   };
 
-  const modeFor = (sessionId: string): string | undefined => {
-    const nativeSessionId = nativeFor(sessionId);
-    return nativeSessionId ? nativeModes.get(nativeSessionId) : undefined;
+  const modeFor = (boundarySessionId: string): string | undefined => {
+    const nativeSessionId = nativeByBoundary.get(boundarySessionId);
+    return nativeSessionId ? modeByNative.get(nativeSessionId) : undefined;
   };
 
   const present = (event: ProviderEvent): ProviderEvent => {
     if (event.type === "session.opened") {
       const nativeSessionId = nativeSessionIdFromPersistence(event.persistence);
       if (nativeSessionId) bind(event.sessionId, nativeSessionId);
+      return event;
+    }
+    if (event.type === "session.closed") {
+      const nativeSessionId = nativeByBoundary.get(event.sessionId);
+      if (nativeSessionId) boundaryByNative.delete(nativeSessionId);
+      nativeByBoundary.delete(event.sessionId);
+      lastConfigs.delete(event.sessionId);
       return event;
     }
     if (event.type === "catalog") {
@@ -116,10 +127,11 @@ export function createPlanBridge(launch?: ProviderLaunch): PlanBridge {
       const config: ProviderConfigState = { ...event.config, modes: MODES };
       const mode = modeFor(event.sessionId);
       if (mode) config.mode = mode;
+      lastConfigs.set(event.sessionId, config);
       return { ...event, config };
     }
     if (event.type === "session.permission") {
-      const plan = plans.get(planKey(event.sessionId, event.request.id));
+      const plan = plans.get(event.request.id);
       if (!plan) return event;
       return {
         ...event,
@@ -146,272 +158,195 @@ export function createPlanBridge(launch?: ProviderLaunch): PlanBridge {
     if (input.type === "session.open") {
       const nativeSessionId = nativeSessionIdFromPersistence(input.persistence);
       if (nativeSessionId) bind(input.sessionId, nativeSessionId);
-      return;
-    }
-    if (input.type === "session.permission" && input.response.behavior === "deny") {
-      const plan = plans.get(planKey(input.sessionId, input.permissionId));
-      const message = input.response.message?.trim();
-      if (plan && message && !GENERIC_DENIALS.has(message)) plan.feedback = message;
     }
   };
 
-  const wrap = (connection: ProviderConnection): ProviderConnection => ({
-    version: connection.version,
-    capabilities: connection.capabilities,
-    send(input) {
-      noteInput(input);
-      return inputContext.run(input, () => connection.send(input));
-    },
-    onEvent(listener) {
-      return connection.onEvent((event) => listener(present(event)));
-    },
-    close() {
-      return connection.close();
-    },
+  const answerPlan = (
+    plan: PlanPermission,
+    response: { behavior: "allow" | "deny"; selectedActionId?: string; message?: string },
+  ): void => {
+    const outcome = outcomeFor(response);
+    const feedback = outcome === "cancelled" ? feedbackFor(response) : undefined;
+    bridge.answer(plan.vendorId, {
+      result: { outcome, ...(feedback ? { feedback } : {}) },
+    });
+    planByVendor.delete(plan.vendorId);
+    plans.delete(plan.permissionId);
+  };
+
+  bridge.onVendorRequest((request: VendorRequest) => {
+    if (!planMethod(request.method)) return;
+    const planText =
+      typeof request.params.planContent === "string" ? request.params.planContent : null;
+    const nativeSessionId =
+      request.nativeSessionId ??
+      (typeof request.params.sessionId === "string" ? request.params.sessionId : undefined);
+    const toolCallId = `grok-plan-${request.vendorId}`;
+    const permission: PlanPermission = {
+      vendorId: request.vendorId,
+      permissionId: permissionIdFor(toolCallId),
+      nativeSessionId,
+      planText,
+    };
+    plans.set(permission.permissionId, permission);
+    planByVendor.set(permission.vendorId, permission);
+    const toolCall = {
+      toolCallId,
+      title: "Plan",
+      name: "Plan review",
+      kind: "think",
+      status: "pending",
+      rawInput: { plan: planText ?? "" },
+      ...(planText
+        ? { content: [{ type: "content", content: { type: "text", text: planText } }] }
+        : {}),
+      locations: [],
+    };
+    const synthetic: AcpStreamMessage = {
+      jsonrpc: "2.0",
+      id: `grok-plan-request-${request.vendorId}`,
+      method: "session/request_permission",
+      params: {
+        sessionId: nativeSessionId ?? "unknown",
+        toolCall,
+        options: PLAN_OPTIONS,
+      },
+    };
+    if (!bridge.show(request.vendorId, synthetic)) {
+      bridge.expire(request.vendorId, "Plan review could not be shown.");
+      planByVendor.delete(permission.vendorId);
+      plans.delete(permission.permissionId);
+    }
+  });
+
+  bridge.onNotification((notification: VendorNotification) => {
+    if (notification.method !== "session/update") return;
+    const update = notification.params.update;
+    const sessionId = notification.params.sessionId;
+    if (
+      isJsonObject(update) &&
+      update.sessionUpdate === "current_mode_update" &&
+      typeof update.currentModeId === "string"
+    ) {
+      const nativeSessionId =
+        notification.nativeSessionId ??
+        (typeof sessionId === "string" ? sessionId : undefined);
+      if (!nativeSessionId) return;
+      modeByNative.set(nativeSessionId, update.currentModeId);
+      const boundarySessionId = boundaryByNative.get(nativeSessionId);
+      const cached = boundarySessionId ? lastConfigs.get(boundarySessionId) : undefined;
+      if (boundarySessionId && cached && cached.mode !== update.currentModeId) {
+        const config: ProviderConfigState = {
+          ...cached,
+          modes: MODES,
+          mode: update.currentModeId,
+        };
+        lastConfigs.set(boundarySessionId, config);
+        emit({ type: "session.config", sessionId: boundarySessionId, config });
+      }
+    }
+  });
+
+  bridge.onResponse((vendorId, message) => {
+    const plan = planByVendor.get(vendorId);
+    if (!plan) return;
+    const result = (message as { result?: unknown }).result;
+    let outcome: PlanOutcome = "cancelled";
+    if (isJsonObject(result) && isJsonObject(result.outcome) && result.outcome.outcome === "selected") {
+      if (result.outcome.optionId === "approve") outcome = "approved";
+      else if (result.outcome.optionId === "abandon") outcome = "abandoned";
+    }
+    bridge.answer(vendorId, { result: { outcome } });
+    planByVendor.delete(vendorId);
+    plans.delete(plan.permissionId);
+  });
+
+  bridge.onProxyClosed((vendorId: string) => {
+    const plan = planByVendor.get(vendorId);
+    if (!plan) return;
+    planByVendor.delete(vendorId);
+    plans.delete(plan.permissionId);
+    const boundarySessionId = plan.nativeSessionId
+      ? boundaryByNative.get(plan.nativeSessionId)
+      : undefined;
+    if (!boundarySessionId) return;
+    emit({
+      type: "session.permission_resolved",
+      sessionId: boundarySessionId,
+      permissionId: plan.permissionId,
+    });
+    emit({
+      type: "session.notice",
+      sessionId: boundarySessionId,
+      notice: {
+        id: `grok-plan-notice-${plan.vendorId}`,
+        severity: "warning",
+        title: "Grok plan review not delivered",
+        description: "The Grok transport disconnected before the plan was answered.",
+      },
+    });
   });
 
   const transformer: AcpTransformer = {
     async configure(change, context) {
       if (change.target !== "mode") return "pass";
       if (!change.value) throw new Error("Grok mode cannot be cleared");
-      const nativeSessionId = nativeFor(context.sessionId);
-      if (!nativeSessionId) throw new Error("Grok session is not ready for a mode change");
       try {
         await context.request("session/set_mode", {
-          sessionId: nativeSessionId,
+          sessionId: CURRENT_SESSION_ID,
           modeId: change.value,
-        });
+        } as JsonValue);
       } catch (error) {
         const data = isJsonObject(error) && typeof error.data === "string" ? error.data : undefined;
         throw new Error(data ?? (error instanceof Error ? error.message : String(error)));
       }
-      setMode(nativeSessionId, change.value);
       return "handled";
     },
   };
 
-  const connector = async (): Promise<AcpStream> => {
-    const current = inputContext.getStore();
-    const sessionOpen = current?.type === "session.open" ? current : undefined;
-    const command = launch?.command ?? DEFAULT_COMMAND[0];
-    const args = launch?.args ?? [...DEFAULT_COMMAND.slice(1)];
-    const env = { ...(launch?.env ?? process.env), ...(sessionOpen?.config.env ?? {}) };
-    const child = spawn(command, args, {
-      cwd: sessionOpen?.config.cwd,
-      env,
-      stdio: ["pipe", "pipe", "pipe"],
+  const wrap = (connection: ProviderConnection): ProviderConnection => {
+    const unsubscribe = connection.onEvent((event) => {
+      if (!closed) emit(present(event));
     });
-    child.stderr.on("data", () => undefined);
-    child.stdin.on("error", () => undefined);
-    child.stdout.on("error", () => undefined);
-    child.stderr.on("error", () => undefined);
-
-    let closed = false;
-    const pendingPlans = new Map<string, PendingPlan>();
-    const syntheticIds = new Set<string>();
-    const boundarySessionId = sessionOpen?.sessionId;
-    let nativeSessionId: string | null = null;
-    let controllerRef: ReadableStreamDefaultController<AcpStreamMessage> | null = null;
-
-    const write = (message: WireMessage): void => {
-      if (closed || child.stdin.destroyed) return;
-      child.stdin.write(`${JSON.stringify(message)}\n`);
-    };
-
-    const shutdown = (): void => {
-      if (closed) return;
-      closed = true;
-      lines.close();
-      if (!child.stdin.destroyed) child.stdin.end();
-      if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGTERM");
-        const timer = setTimeout(() => {
-          if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-        }, 1000);
-        timer.unref?.();
-      }
-      try {
-        controllerRef?.close();
-      } catch {
-        // The stream was already closed by the reader.
-      }
-    };
-
-    const respondToPlan = (message: WireMessage): void => {
-      const key = String(message.id);
-      if (!syntheticIds.has(key)) return;
-      const pendingPlan = pendingPlans.get(key);
-      if (!pendingPlan) return;
-      pendingPlans.delete(key);
-      const result = message.result;
-      let outcome: PlanOutcome = "cancelled";
-      if (isJsonObject(result) && isJsonObject(result.outcome) && result.outcome.outcome === "selected") {
-        if (result.outcome.optionId === "approve") outcome = "approved";
-        else if (result.outcome.optionId === "abandon") outcome = "abandoned";
-      }
-      const feedback = outcome === "cancelled" ? pendingPlan.permission.feedback : undefined;
-      write({
-        jsonrpc: "2.0",
-        id: pendingPlan.agentRequestId,
-        result: { outcome, ...(feedback ? { feedback } : {}) } as JsonValue,
-      });
-      plans.delete(planKey(pendingPlan.permission.sessionId, pendingPlan.permission.permissionId));
-    };
-
-    const handleClientMessage = (message: WireMessage): void => {
-      if (!("method" in message) && message.id !== null && message.id !== undefined) {
-        if (syntheticIds.has(String(message.id))) {
-          respondToPlan(message);
-          return;
+    return {
+      version: connection.version,
+      capabilities: connection.capabilities,
+      send(input) {
+        noteInput(input);
+        if (input.type === "session.permission") {
+          const plan = plans.get(input.permissionId);
+          if (plan) {
+            answerPlan(plan, input.response);
+            return connection.send(input);
+          }
         }
-      }
-      if ("method" in message && message.method === "session/cancel" && pendingPlans.size > 0) {
-        write(message);
-        for (const [key, pendingPlan] of pendingPlans) {
-          pendingPlans.delete(key);
-          write({
-            jsonrpc: "2.0",
-            id: pendingPlan.agentRequestId,
-            result: { outcome: "cancelled" } as JsonValue,
-          });
-          plans.delete(planKey(pendingPlan.permission.sessionId, pendingPlan.permission.permissionId));
-        }
-        return;
-      }
-      write(message);
-    };
-
-    const startPlanReview = (message: WireMessage & { method: string; id: string | number }): void => {
-      const params = isJsonObject(message.params) ? message.params : {};
-      const planText = typeof params.planContent === "string" ? params.planContent : null;
-      const sequence = ++permissionSequence;
-      const toolCallId =
-        typeof params.toolCallId === "string" && params.toolCallId.length > 0
-          ? params.toolCallId
-          : `grok-plan-${sequence}`;
-      const permission: PlanPermission = {
-        sessionId: boundarySessionId ?? "unknown",
-        permissionId: permissionIdFor(toolCallId),
-        planText,
-      };
-      plans.set(planKey(permission.sessionId, permission.permissionId), permission);
-      const syntheticId = `grok-plan-review-${sequence}`;
-      syntheticIds.add(syntheticId);
-      pendingPlans.set(syntheticId, { agentRequestId: message.id, permission });
-      const toolCall = {
-        toolCallId,
-        title: "Plan",
-        name: "Plan review",
-        kind: "think",
-        status: "pending",
-        rawInput: { plan: planText ?? "" },
-        ...(planText
-          ? { content: [{ type: "content", content: { type: "text", text: planText } }] }
-          : {}),
-        locations: [],
-      };
-      try {
-        controllerRef?.enqueue({
-          jsonrpc: "2.0",
-          id: syntheticId,
-          method: "session/request_permission",
-          params: {
-            sessionId: nativeSessionId ?? params.sessionId,
-            toolCall,
-            options: PLAN_OPTIONS,
-          },
-        } as AcpStreamMessage);
-      } catch {
-        // The adapter closed while the plan request was arriving.
-      }
-    };
-
-    const handleAgentMessage = (message: WireMessage): void => {
-      if (typeof message.method === "string" && message.id !== null && message.id !== undefined) {
-        if (planMethod(message.method)) {
-          startPlanReview(message as WireMessage & { method: string; id: string | number });
-          return;
-        }
-      }
-      if (message.method === undefined && isJsonObject(message.result)) {
-        const sessionId = message.result.sessionId;
-        if (typeof sessionId === "string") {
-          nativeSessionId = sessionId;
-          if (boundarySessionId) bind(boundarySessionId, sessionId);
-        }
-      }
-      if (typeof message.method === "string" && !("id" in message) && isJsonObject(message.params)) {
-        const update = message.params.update;
-        const sessionId = message.params.sessionId;
-        if (
-          isJsonObject(update) &&
-          update.sessionUpdate === "current_mode_update" &&
-          typeof sessionId === "string" &&
-          typeof update.currentModeId === "string"
-        ) {
-          setMode(sessionId, update.currentModeId);
-        }
-      }
-      try {
-        controllerRef?.enqueue(message as AcpStreamMessage);
-      } catch {
-        // The adapter closed while the agent was still writing.
-      }
-    };
-
-    const lines = createInterface({ input: child.stdout });
-    lines.on("line", (line) => {
-      if (line.trim().length === 0) return;
-      try {
-        handleAgentMessage(JSON.parse(line) as WireMessage);
-      } catch {
-        // A malformed line cannot be represented on the ACP stream.
-      }
-    });
-    lines.on("close", () => {
-      if (!closed) {
-        try {
-          controllerRef?.close();
-        } catch {
-          // Already closed.
-        }
-      }
-    });
-    child.once("error", (error) => {
-      try {
-        controllerRef?.error(error);
-      } catch {
-        // Already closed.
-      }
-    });
-
-    const readable = new ReadableStream<AcpStreamMessage>({
-      start(controller) {
-        controllerRef = controller;
+        return connection.send(input);
       },
-      cancel() {
-        shutdown();
-      },
-    });
-
-    const writableStream = new WritableStream<AcpStreamMessage>({
-      write(message) {
-        handleClientMessage(message);
+      onEvent(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
       },
       close() {
-        shutdown();
+        closed = true;
+        unsubscribe();
+        listeners.clear();
+        plans.clear();
+        planByVendor.clear();
+        lastConfigs.clear();
+        return connection.close();
       },
-      abort() {
-        shutdown();
-      },
-    });
-
-    return { writable: writableStream, readable };
+    };
   };
 
   return {
-    connector,
     transformer,
     wrap,
+    close() {
+      closed = true;
+      listeners.clear();
+      plans.clear();
+      planByVendor.clear();
+      lastConfigs.clear();
+    },
   };
 }
