@@ -179,6 +179,14 @@ function handleControl(message) {
     writePaseo(synthetic);
     return;
   }
+  if (message.type === "hold") {
+    const pending = pendingByVendor.get(message.vendorId);
+    if (pending && pending.state === "pending") {
+      pending.hold = true;
+      clearFallback(pending);
+    }
+    return;
+  }
   if (message.type === "answer") {
     const pending = pendingByVendor.get(message.vendorId);
     if (!pending || pending.state !== "pending") return;
@@ -221,7 +229,7 @@ function handleSyntheticResponse(message) {
       vendorId: vendorId,
       message: message,
     });
-    if (pending.state === "pending") {
+    if (pending.state === "pending" && !pending.hold) {
       pending.fallback = setTimeout(function () {
         if (pending.state !== "pending") return;
         pending.state = "expired";
