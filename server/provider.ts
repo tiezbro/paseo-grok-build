@@ -1,6 +1,7 @@
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
+import { createConfigErrorTransformer } from "./config-errors.ts";
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
@@ -9,6 +10,8 @@ const providerOptions = {
   id: "grok-build",
   label: "Grok Build",
   description: "The official Grok Build CLI through its native ACP stdio server",
+  // Grok reports reasoning_effort options for the selected model only.
+  acpOptions: { perModelThinkingOptions: true },
 } as const;
 
 export function startupFailureMessage(error: unknown): string {
@@ -30,7 +33,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
       const provider = runAcpProvider({
         ...providerOptions,
         command: [...COMMAND],
-        transformers: [createUsageTransformer(tracker)],
+        transformers: [createUsageTransformer(tracker), createConfigErrorTransformer()],
       });
       try {
         const connection = await provider.connect(request);
