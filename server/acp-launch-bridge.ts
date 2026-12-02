@@ -63,6 +63,7 @@ export interface AcpLaunchBridge {
   onNotice(handler: Handler<VendorNotice>): () => void;
   onProxyClosed(handler: Handler<string>): () => void;
   show(vendorId: string, message: AcpStreamMessage): boolean;
+  hold(vendorId: string): boolean;
   answer(vendorId: string, answer: VendorAnswer): boolean;
   expire(vendorId: string, reason: string): boolean;
   close(): Promise<void>;
@@ -324,6 +325,14 @@ export async function createAcpLaunchBridge(options: {
         type: "show",
         vendorId,
         message,
+      });
+    },
+    hold(vendorId) {
+      const proxyToken = state.control.vendorProxy(vendorId);
+      if (!proxyToken) return false;
+      return state.control.writeToProxy(proxyToken, {
+        type: "hold",
+        vendorId,
       });
     },
     answer(vendorId, answer) {

@@ -5,6 +5,7 @@ import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
+import { attachMcpBridge, MCP_METHODS } from "./mcp.ts";
 import { attachPlanBridge, PLAN_METHODS } from "./plan-bridge.ts";
 import { QUESTION_METHODS, wrapQuestionConnection } from "./questions.ts";
 import { GrokRetryProjector } from "./retry.ts";
@@ -12,7 +13,7 @@ import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./u
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
 
-const BRIDGE_METHODS = [...PLAN_METHODS, ...QUESTION_METHODS];
+const BRIDGE_METHODS = [...PLAN_METHODS, ...QUESTION_METHODS, ...MCP_METHODS];
 
 const providerOptions = {
   id: "grok-build",
@@ -64,6 +65,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
         methods: BRIDGE_METHODS,
       });
       const plan = attachPlanBridge(bridge);
+      const mcp = attachMcpBridge(bridge);
       try {
         const acp = runAcpProvider({
           ...providerOptions,
@@ -72,6 +74,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
             createGrokRetryTransformer(),
             createUsageTransformer(tracker),
             plan.transformer,
+            mcp.transformer,
           ],
         });
         const launchEnv =
@@ -85,7 +88,8 @@ export function createGrokBuildProvider(): ProviderRegistration {
         });
         const withUsage = attachUsageEvents(connection, tracker);
         const withQuestions = wrapQuestionConnection(withUsage, bridge);
-        const wrapped = plan.wrap(withQuestions);
+        const withMcp = mcp.wrap(withQuestions);
+        const wrapped = plan.wrap(withMcp);
         return {
           ...wrapped,
           async close() {
@@ -93,12 +97,14 @@ export function createGrokBuildProvider(): ProviderRegistration {
               await wrapped.close();
             } finally {
               plan.close();
+              mcp.close();
               await bridge.close();
             }
           },
         };
       } catch (error) {
         plan.close();
+        mcp.close();
         await bridge.close().catch(() => undefined);
         throw new Error(startupFailureMessage(error));
       }
