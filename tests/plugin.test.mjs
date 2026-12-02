@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { createGrokBuildProvider, startupFailureMessage } from "../server/provider.ts";
+import {
+  createGrokBuildProvider,
+  createRulesTransformer,
+  startupFailureMessage,
+} from "../server/provider.ts";
 
 test("registers the Grok Build provider through the public plugin API", () => {
   const provider = createGrokBuildProvider();
@@ -28,4 +32,26 @@ test("startup failure keeps the original ACP error", () => {
 
   assert.equal(startupFailureMessage(error), "ACP connection closed");
   assert.equal(startupFailureMessage("boom"), "boom");
+});
+
+test("Paseo's per-agent system prompt becomes native session rules", () => {
+  const transformer = createRulesTransformer();
+
+  assert.deepEqual(transformer.sessionOpen({ systemPrompt: "  Prefer small diffs.  " }), {
+    metadata: { rules: "Prefer small diffs." },
+  });
+  assert.deepEqual(transformer.sessionOpen({ systemPrompt: "   " }), {});
+  assert.deepEqual(transformer.sessionOpen({}), {});
+});
+
+test("resumed sessions do not resend the stored rules", () => {
+  const transformer = createRulesTransformer();
+
+  assert.deepEqual(
+    transformer.sessionOpen({
+      persistence: { version: 1, data: { sessionId: "native-1" } },
+      systemPrompt: "Prefer small diffs.",
+    }),
+    {},
+  );
 });

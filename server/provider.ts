@@ -27,6 +27,16 @@ export function createGrokRetryTransformer(
   };
 }
 
+export function createRulesTransformer(): AcpTransformer {
+  return {
+    sessionOpen({ persistence, systemPrompt }) {
+      if (persistence) return {};
+      const rules = systemPrompt?.trim();
+      return rules ? { metadata: { rules } } : {};
+    },
+  };
+}
+
 export function createGrokBuildProvider(): ProviderRegistration {
   const base = runAcpProvider({
     ...providerOptions,
@@ -42,7 +52,11 @@ export function createGrokBuildProvider(): ProviderRegistration {
       const provider = runAcpProvider({
         ...providerOptions,
         command: [...COMMAND],
-        transformers: [createGrokRetryTransformer(), createUsageTransformer(tracker)],
+        transformers: [
+          createGrokRetryTransformer(),
+          createRulesTransformer(),
+          createUsageTransformer(tracker),
+        ],
       });
       try {
         const connection = await provider.connect(request);
