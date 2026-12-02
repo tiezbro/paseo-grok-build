@@ -440,3 +440,43 @@ test("trace records the official info and the usage sent to Paseo", async () => 
   assert.deepEqual(info.reading, { usedTokens: 500, maxTokens: 4096 });
   assert.deepEqual(usage.usage, { contextWindowUsedTokens: 500, contextWindowMaxTokens: 4096 });
 });
+
+test("a failed refresh clears a previous context without inventing a zero", async () => {
+  let fail = false;
+  const tracker = new GrokUsageTracker({
+    command: "grok",
+    runUsage: async () => "",
+  });
+  tracker.rememberRequest("s1", async () => {
+    if (fail) throw new Error("Method not found");
+    return { result: { context: { used: 500, total: 4096 } } };
+  });
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
+  tracker.observeNotification("s1", "_x.ai/session_notification", {
+    sessionId: "s1",
+    update: {
+      sessionUpdate: "turn_completed",
+      usage: { inputTokens: 11, outputTokens: 7, cachedReadTokens: 3, totalTokens: 18 },
+    },
+  });
+  await settle();
+  const withContext = events.filter((event) => event.type === "session.usage").at(-1);
+  assert.deepEqual(withContext.usage, {
+    inputTokens: 11,
+    outputTokens: 7,
+    cachedInputTokens: 3,
+    contextWindowUsedTokens: 500,
+    contextWindowMaxTokens: 4096,
+  });
+
+  fail = true;
+  tracker.refreshContext("s1");
+  await settle();
+  const cleared = events.filter((event) => event.type === "session.usage").at(-1);
+  assert.deepEqual(cleared.usage, { inputTokens: 11, outputTokens: 7, cachedInputTokens: 3 });
+  assert.equal("contextWindowUsedTokens" in cleared.usage, false);
+});

@@ -306,6 +306,7 @@ export class GrokUsageTracker {
           nativeSessionId,
           error: error instanceof Error ? error.message : String(error),
         });
+        this.publishContextUnavailable(sessionId);
       })
       .finally(() => {
         state.refreshing = false;
@@ -354,6 +355,22 @@ export class GrokUsageTracker {
       this.sessions.set(sessionId, state);
     }
     return state;
+  }
+
+  private publishContextUnavailable(sessionId: string): void {
+    const state = this.sessions.get(sessionId);
+    if (!state?.contextKey) return;
+    const usage: ProviderUsage = { ...(state.lastTokenUsage ?? {}) };
+    const key = JSON.stringify(usage);
+    if (key === state.contextKey) return;
+    state.contextKey = key;
+    this.options.trace?.({
+      type: "usage",
+      sessionId,
+      nativeSessionId: state.nativeSessionId ?? "",
+      usage,
+    });
+    this.publish({ type: "usage", sessionId, usage });
   }
 
   private publishContext(sessionId: string, reading: GrokContextReading): void {
