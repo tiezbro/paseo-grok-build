@@ -5,6 +5,7 @@ import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
+import { createConfigErrorTransformer } from "./config-errors.ts";
 import { attachPlanBridge, PLAN_METHODS } from "./plan-bridge.ts";
 import { QUESTION_METHODS, wrapQuestionConnection } from "./questions.ts";
 import { GrokRetryProjector } from "./retry.ts";
@@ -18,6 +19,8 @@ const providerOptions = {
   id: "grok-build",
   label: "Grok Build",
   description: "The official Grok Build CLI through its native ACP stdio server",
+  // Grok reports reasoning_effort options for the selected model only.
+  acpOptions: { perModelThinkingOptions: true },
 } as const;
 
 export function startupFailureMessage(error: unknown): string {
@@ -72,6 +75,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
             createGrokRetryTransformer(),
             createUsageTransformer(tracker),
             plan.transformer,
+            createConfigErrorTransformer(),
           ],
         });
         const launchEnv =
