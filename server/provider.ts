@@ -1,13 +1,18 @@
+import { createHash } from "node:crypto";
+
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
-import { QUESTION_METHODS, questionCatalogCacheKey, wrapQuestionConnection } from "./questions.ts";
+import { attachPlanBridge, PLAN_METHODS } from "./plan-bridge.ts";
+import { QUESTION_METHODS, wrapQuestionConnection } from "./questions.ts";
 import { GrokRetryProjector } from "./retry.ts";
 import { attachUsageEvents, createUsageTransformer, GrokUsageTracker } from "./usage.ts";
 
 const COMMAND = ["grok", "agent", "stdio"] as const;
+
+const BRIDGE_METHODS = [...PLAN_METHODS, ...QUESTION_METHODS];
 
 const providerOptions = {
   id: "grok-build",
@@ -35,7 +40,20 @@ export function createGrokBuildProvider(): ProviderRegistration {
     command: COMMAND,
     launchWrap: true,
     catalogRefresh: "on_demand",
-    getCatalogCacheKey: questionCatalogCacheKey,
+    async getCatalogCacheKey(options) {
+      const launch = options.launch;
+      const env = launch?.env ? Object.entries(launch.env).sort() : null;
+      return createHash("sha256")
+        .update(
+          JSON.stringify([
+            "grok-build/launch-bridge/1",
+            launch?.command ?? null,
+            launch?.args ?? null,
+            env,
+          ]),
+        )
+        .digest("hex");
+    },
     async connect(request) {
       const tracker = new GrokUsageTracker({
         command: request.launch?.command ?? COMMAND[0],
@@ -43,13 +61,18 @@ export function createGrokBuildProvider(): ProviderRegistration {
       });
       const bridge = await createAcpLaunchBridge({
         launch: request.launch,
-        methods: QUESTION_METHODS,
+        methods: BRIDGE_METHODS,
       });
+      const plan = attachPlanBridge(bridge);
       try {
         const acp = runAcpProvider({
           ...providerOptions,
           command: bridge.command,
-          transformers: [createUsageTransformer(tracker), createGrokRetryTransformer()],
+          transformers: [
+            createGrokRetryTransformer(),
+            createUsageTransformer(tracker),
+            plan.transformer,
+          ],
         });
         const launchEnv =
           request.launch?.env ??
@@ -60,21 +83,22 @@ export function createGrokBuildProvider(): ProviderRegistration {
           ...request,
           launch: bridge.providerLaunch(launchEnv),
         });
-        const wrapped = wrapQuestionConnection(
-          attachUsageEvents(connection, tracker),
-          bridge,
-        );
+        const withUsage = attachUsageEvents(connection, tracker);
+        const withQuestions = wrapQuestionConnection(withUsage, bridge);
+        const wrapped = plan.wrap(withQuestions);
         return {
           ...wrapped,
           async close() {
             try {
               await wrapped.close();
             } finally {
+              plan.close();
               await bridge.close();
             }
           },
         };
       } catch (error) {
+        plan.close();
         await bridge.close().catch(() => undefined);
         throw new Error(startupFailureMessage(error));
       }
