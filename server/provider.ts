@@ -72,6 +72,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
       const tracker = new GrokUsageTracker({
         command: request.launch?.command ?? COMMAND[0],
         env: { ...process.env, ...(request.launch?.env ?? {}) },
+        requestedAgent: request.launch?.env?.GROK_AGENT,
       });
       const bridge = await createAcpLaunchBridge({
         launch: request.launch,

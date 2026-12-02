@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  agentNameFromSessionInfo,
+  agentProfileNotice,
   attachUsageEvents,
   contextFromSessionInfo,
   formatTokenCount,
@@ -499,4 +501,85 @@ test("an incomplete first response stays unavailable without publishing a zero",
   tracker.rememberNativeSession("s1", "native-1");
   await settle();
   assert.equal(events.some((event) => event.type === "session.usage"), false);
+});
+
+test("session info exposes the effective agent name without guessing", () => {
+  assert.equal(agentNameFromSessionInfo({ result: { agentName: "named-agent" } }), "named-agent");
+  assert.equal(agentNameFromSessionInfo({ agentName: "grok-build-plan" }), "grok-build-plan");
+  assert.equal(agentNameFromSessionInfo({ result: { context: { used: 1, total: 10 } } }), undefined);
+  assert.equal(agentNameFromSessionInfo(null), undefined);
+});
+
+test("profile notices distinguish an unknown request, a match and a mismatch", () => {
+  assert.deepEqual(agentProfileNotice("grok-build-plan"), {
+    severity: "info",
+    title: "Grok agent profile",
+    description: 'This session runs the "grok-build-plan" agent profile.',
+  });
+  assert.deepEqual(agentProfileNotice("named-agent", "named-agent"), {
+    severity: "info",
+    title: "Grok agent profile",
+    description: 'This session runs the requested GROK_AGENT profile "named-agent".',
+  });
+  assert.deepEqual(agentProfileNotice("grok-build-plan", "missing-agent"), {
+    severity: "warning",
+    title: "Grok agent profile differs from GROK_AGENT",
+    description: 'GROK_AGENT requested "missing-agent"; this session runs "grok-build-plan".',
+  });
+  assert.deepEqual(agentProfileNotice("temp-agent", "/tmp/definitions/temp-agent.md"), {
+    severity: "info",
+    title: "Grok agent profile",
+    description: 'This session runs the "temp-agent" agent profile from the GROK_AGENT definition file.',
+  });
+  assert.equal(agentProfileNotice("   "), null);
+});
+
+test("a confirmed profile is published once and leaves usage intact", async () => {
+  const tracker = new GrokUsageTracker({
+    command: "grok",
+    requestedAgent: "missing-agent",
+    runUsage: async () => "",
+  });
+  tracker.rememberRequest("s1", async () => ({
+    result: { agentName: "grok-build-plan", context: { used: 3, total: 10 } },
+  }));
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "t1", state: "started" });
+
+  const notices = events.filter((event) => event.type === "session.notice");
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].notice.severity, "warning");
+  assert.match(notices[0].notice.description, /missing-agent/);
+  assert.match(notices[0].notice.description, /grok-build-plan/);
+  assert.deepEqual(
+    events.filter((event) => event.type === "session.usage").map((event) => event.usage),
+    [{ contextWindowUsedTokens: 3, contextWindowMaxTokens: 10 }],
+  );
+
+  tracker.refreshContext("s1");
+  await settle();
+  assert.equal(events.filter((event) => event.type === "session.notice").length, 1);
+});
+
+test("resuming a session with the same profile does not report a fallback", async () => {
+  const tracker = new GrokUsageTracker({
+    command: "grok",
+    requestedAgent: "named-agent",
+    runUsage: async () => "",
+  });
+  tracker.rememberRequest("s1", async () => ({
+    result: { agentName: "named-agent", context: { used: 3, total: 10 } },
+  }));
+  const fake = fakeConnection();
+  const events = openSession(tracker, fake);
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+
+  const notices = events.filter((event) => event.type === "session.notice");
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].notice.severity, "info");
+  assert.doesNotMatch(notices[0].notice.title, /fallback|differs/);
 });
