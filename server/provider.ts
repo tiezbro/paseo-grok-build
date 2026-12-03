@@ -54,6 +54,7 @@ export function createRulesTransformer(): AcpTransformer {
 export function createGrokBuildProvider(): ProviderRegistration {
   return {
     ...providerOptions,
+    icon: "server/grok.svg",
     command: COMMAND,
     launchWrap: true,
     catalogRefresh: "on_demand",
