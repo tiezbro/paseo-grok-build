@@ -1,29 +1,57 @@
 # paseo-grok-build-cli
 
-An independent Paseo plugin for the official [Grok Build CLI](https://docs.x.ai/build/overview). The goal is to make Grok Build's native features usable in Paseo and verify each one against the same version of the original CLI.
+Independent Paseo plugin for the official [Grok Build CLI](https://docs.x.ai/build/overview). Grok Build stays the executor; this package connects Paseo to `grok agent stdio` over ACP on the daemon host.
 
-Grok Build remains the executor. The plugin connects to `grok agent stdio` using ACP; connections from Grok Build to model endpoints are verified separately using Responses. We plan to ship one npm package that Paseo can install and update. Users install Grok Build separately on the Paseo daemon host.
+- **npm package name:** `paseo-grok-build-cli` (version **0.1.0** in this tree)
+- **Repository:** [github.com/tiezbro/paseo-grok-build](https://github.com/tiezbro/paseo-grok-build)
+- **Integration-verified with:** Paseo **0.18.1**, official Grok Build **1.0.97** on the daemon host
+- **Requirements:** Paseo ≥ 0.18.1; `grok` on the daemon `PATH` (install Grok Build separately; the plugin does not ship or update the binary)
 
-**Status: implementation.** The plugin registers a `Grok Build` provider (`grok-build`) that launches `grok agent stdio`. There is no npm release yet. The first ticket is verified against Paseo 0.18.1 and Grok Build 1.0.97; the remaining native capabilities follow in later tickets.
+## Install
 
-The provider is opt-in for new sessions. It needs Paseo 0.18.1 or newer and the official `grok` executable on the daemon's `PATH`.
+Use Paseo’s plugin installer (`paseo plugin install --help`). `<source>` may be a filesystem directory, a Git URL / `git:owner/repo`, a registry slug, or an npm source when published.
+
+From a checkout or extracted package directory:
 
 ```bash
 paseo plugin install /absolute/path/to/paseo-grok-build-cli
 ```
 
-Then choose `Grok Build` when creating a session. For development, edit the plugin source and run `paseo plugin reload paseo-grok-build-cli`.
+From this GitHub repository (when the daemon can reach Git):
 
-- [Design decisions / 中文方案](docs/design/SCHEME.md)
-- [Research and prototype / 调研与原型](docs/design/README.md)
-- [GitHub CI and release process / 构建与发布](docs/operations/publishing.md)
+```bash
+paseo plugin install git:tiezbro/paseo-grok-build
+```
+
+After install, enable the plugin if needed, then create a session with provider **`Grok Build`** (`grok-build`).
+
+Development on an existing install:
+
+```bash
+paseo plugin reload paseo-grok-build-cli
+```
+
+## Supported in Paseo (this plugin)
+
+Native ACP flows exercised on the feat branch include: session lifecycle, permissions, plan review, native questions, MCP elicitation, rewind/fork (including `/grok-fork`), tool detail for shell output, usage/context, retries, model/mode errors, rules, installation inspect/update via Provider settings, and startup failure reporting with real stderr before ACP initialize completes.
+
+## Limits (accurate)
+
+- **Opt-in provider** for new sessions only; does not change other providers.
+- **No bundled Grok binary**, credentials, or model routing; Grok talks to xAI per your Grok install.
+- Paseo chat is **not** the full Grok TUI: e.g. `/btw` is ordinary chat text, not a native side panel; use a Paseo terminal with the official TUI when you need those commands.
+- **Session second directory** (`additionalDirectories`) is not supported on Grok 1.0.97; adding a directory at session creation fails on current Grok.
+- **Missing `grok` on PATH** is reported by Paseo provider availability (`Provider not available`); detailed `grok not found` text is in provider diagnostics.
+- **Share / online-only** Grok features depend on account, network, and Grok version; not all are verified through Paseo UI.
 
 ## Session commands, queue, and side questions
 
-Paseo reads Grok's ACP session commands and lists them in the composer: `compact`, `always-approve`, `context`, `session-info`, `feedback`, `deep-research`, `workflow`, `goal`, and `loop`. User-invocable Grok skills appear in the same list, and Grok answers unknown slash commands locally without a model turn.
+Paseo surfaces Grok ACP session commands in the composer (`compact`, `context`, `deep-research`, `workflow`, `goal`, `loop`, and others exposed by the CLI). On Paseo 0.18.1, **Settings → Chat & panes → Default send** controls Interrupt / Steer / Queue while a turn runs.
 
-On Paseo 0.18.1, **Settings → Chat & panes → Default send** chooses what Enter does while an agent runs: Interrupt, Steer (the default), or Queue. With Queue, follow-ups wait in the composer; each queued row can be edited or sent now, and the queue drains in order after the turn ends. Send now sends at once and replaces the running turn.
+Official TUI-only commands (`/btw`, `/copy`, `/import-claude`, `/share`, …) are not composer session commands in Paseo.
 
-The official TUI also has commands that are not ACP session commands, including `/btw` (side question), `/copy`, `/import-claude`, and `/share`. Paseo's chat composer does not expose them. `/btw` typed in Paseo is sent to the model as ordinary text, so it does not create an isolated side question; run the official TUI in a Paseo terminal when you need the native side panel. `/copy` and `/import-claude` are verified on Grok 1.0.97; `/share` depends on the account and team retention policy.
+## Local iteration materials
 
-[Apache License 2.0](LICENSE). This independent project is not affiliated with xAI or Paseo.
+`PGB-0001` working papers (spec, evidence, acceptance) live under `Documents/ITER/PGB-0001/`. That tree is **gitignored** and is not part of the public npm package.
+
+[Apache License 2.0](LICENSE). Not affiliated with xAI or Paseo.
