@@ -127,38 +127,28 @@ jobs:
             local local_path="$1"
             local asset_name
             asset_name="$(basename "$local_path")"
-            local local_sha
-            local_sha="$(sha256sum "$local_path" | awk '{print $1}')"
-            local remote_digest
-            remote_digest="$(jq -r --arg n "$asset_name" '.assets[] | select(.name==$n) | .digest // empty' <<<"$assets_json" | head -n1)"
-            if [[ -z "$remote_digest" ]]; then
-              if jq -e --arg n "$asset_name" '.assets[] | select(.name==$n)' <<<"$assets_json" >/dev/null; then
-                local asset_id
-                asset_id="$(jq -r --arg n "$asset_name" '.assets[] | select(.name==$n) | .id' <<<"$assets_json" | head -n1)"
-                local tmp
-                tmp="$(mktemp)"
-                gh api "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" -H "Accept: application/octet-stream" > "$tmp"
-                local remote_sha
-                remote_sha="$(sha256sum "$tmp" | awk '{print $1}')"
-                rm -f "$tmp"
-                if [[ "$remote_sha" == "$local_sha" ]]; then
-                  echo "Release asset ${asset_name} already matches; skipping upload."
-                else
-                  echo "Release asset ${asset_name} differs from local build; refusing to overwrite." >&2
-                  exit 1
-                fi
-              else
-                gh release upload "$RELEASE_TAG" "$local_path" --repo "$GITHUB_REPOSITORY" --clobber=false
-              fi
-            else
-              local normalized="${remote_digest#sha256:}"
-              if [[ "$normalized" == "$local_sha" ]]; then
-                echo "Release asset ${asset_name} already matches digest; skipping upload."
-              else
-                echo "Release asset ${asset_name} digest mismatch; refusing to overwrite." >&2
-                exit 1
-              fi
+            if ! jq -e --arg n "$asset_name" '.assets[] | select(.name==$n)' <<<"$assets_json" >/dev/null; then
+              gh release upload "$RELEASE_TAG" "$local_path" --repo "$GITHUB_REPOSITORY" --clobber=false
+              echo "Uploaded missing release asset ${asset_name}."
+              return 0
             fi
+            local temp_dir
+            temp_dir="$(mktemp -d)"
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$asset_name" --dir "$temp_dir"
+            local downloaded="$temp_dir/$asset_name"
+            if [[ ! -f "$downloaded" ]]; then
+              echo "Failed to download release asset ${asset_name} for comparison." >&2
+              rm -rf "$temp_dir"
+              exit 1
+            fi
+            if cmp -s "$local_path" "$downloaded"; then
+              echo "Release asset ${asset_name} already matches; skipping upload."
+            else
+              echo "Release asset ${asset_name} differs from local build; refusing to overwrite." >&2
+              rm -rf "$temp_dir"
+              exit 1
+            fi
+            rm -rf "$temp_dir"
           }
 
           if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
