@@ -3,30 +3,49 @@ name: Publish npm package
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Semver tag to validate and publish (e.g. v0.1.0)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: npm-publish-${{ github.ref }}
+  group: npm-publish-${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   build:
     name: Validate release and build tarball
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      release_tag: ${{ steps.release_tag.outputs.value }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+      - id: release_tag
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ "${{ github.event_name }}" == workflow_dispatch ]]; then
+            printf 'value=%s\n' "$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          else
+            printf 'value=%s\n' "${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v7.0.0
         with:
           node-version: 24
       - name: Verify release source
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ steps.release_tag.outputs.value }}
         run: |
           test -f package.json
           test -f paseo-plugin.json
@@ -41,13 +60,14 @@ jobs:
           bash scripts/pack-plugin.sh
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: npm-package
+          name: npm-package-${{ steps.release_tag.outputs.value }}
           path: release-package/
           if-no-files-found: error
 
   publish:
     name: Publish npm and GitHub Release
     needs: build
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm
@@ -62,29 +82,69 @@ jobs:
       - run: npm install --global npm@11.16.0
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: npm-package
+          name: npm-package-${{ needs.build.outputs.release_tag }}
           path: release-package
       - name: Publish the verified tarball
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
         run: |
-          package_dir="release-package"
-          package_file="$package_dir/paseo-grok-build-cli-${RELEASE_TAG#v}.tgz"
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          package_file="./release-package/paseo-grok-build-cli-${version}.tgz"
+          test -f "$package_file"
           expected_integrity="$(node -p "require('./release-package/npm-pack.json')[0].integrity")"
-          published_integrity="$(npm view "paseo-grok-build-cli@${RELEASE_TAG#v}" dist.integrity || true)"
+          published_integrity="$(npm view "paseo-grok-build-cli@${version}" dist.integrity 2>/dev/null || true)"
           if [[ -n "$published_integrity" ]]; then
-            test "$published_integrity" = "$expected_integrity"
+            if [[ "$published_integrity" == "$expected_integrity" ]]; then
+              echo "npm already has matching integrity for ${version}; skipping publish."
+            else
+              echo "npm already publishes a different tarball for ${version}." >&2
+              echo "registry: $published_integrity" >&2
+              echo "expected: $expected_integrity" >&2
+              exit 1
+            fi
           else
             npm publish "$package_file" --access public --provenance --ignore-scripts
           fi
       - name: Attach the same tarball and file list to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
         run: |
-          package_file="release-package/paseo-grok-build-cli-${RELEASE_TAG#v}.tgz"
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          package_file="release-package/paseo-grok-build-cli-${version}.tgz"
+          contents_file="release-package/npm-pack-contents.txt"
+          upload_asset() {
+            local local_path="$1"
+            local asset_name="$(basename "$local_path")"
+            local local_sha
+            local_sha="$(sha256sum "$local_path" | awk '{print $1}')"
+            if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              return 0
+            fi
+            local asset_id
+            asset_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" --jq ".assets[] | select(.name==\"${asset_name}\") | .id" | head -n1 || true)"
+            if [[ -z "$asset_id" ]]; then
+              gh release upload "$RELEASE_TAG" "$local_path" --repo "$GITHUB_REPOSITORY" --clobber=false
+              return 0
+            fi
+            local tmp
+            tmp="$(mktemp)"
+            gh api "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" -H "Accept: application/octet-stream" > "$tmp"
+            local remote_sha
+            remote_sha="$(sha256sum "$tmp" | awk '{print $1}')"
+            rm -f "$tmp"
+            if [[ "$remote_sha" == "$local_sha" ]]; then
+              echo "Release asset ${asset_name} already matches; skipping upload."
+            else
+              echo "Release asset ${asset_name} differs from local build; refusing to overwrite." >&2
+              exit 1
+            fi
+          }
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$package_file" release-package/npm-pack-contents.txt --repo "$GITHUB_REPOSITORY"
+            upload_asset "$package_file"
+            upload_asset "$contents_file"
           else
-            gh release create "$RELEASE_TAG" "$package_file" release-package/npm-pack-contents.txt --verify-tag --generate-notes --repo "$GITHUB_REPOSITORY"
+            gh release create "$RELEASE_TAG" "$package_file" "$contents_file" --verify-tag --generate-notes --repo "$GITHUB_REPOSITORY"
           fi
