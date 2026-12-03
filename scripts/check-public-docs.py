@@ -18,11 +18,14 @@ LINKS = {
     ".html": re.compile(r'\b(?:src|href)="([^"]+)"'),
 }
 paths = subprocess.check_output(
-    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT
+    ["git", "ls-files", "-z", "--cached"], cwd=ROOT
 )
+tracked = {ROOT / raw.decode() for raw in paths.split(b"\0") if raw}
+public_paths = tracked | {
+    parent for path in tracked for parent in path.parents if parent.is_relative_to(ROOT)
+}
 failures = set()
-for raw in paths.split(b"\0"):
-    path = ROOT / raw.decode()
+for path in tracked:
     if path.suffix not in {".md", ".html"} or not path.is_file():
         continue
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -34,8 +37,8 @@ for raw in paths.split(b"\0"):
             if url.scheme or url.netloc or not url.path:
                 continue
             target = (path.parent / unquote(url.path)).resolve()
-            if not target.is_relative_to(ROOT) or not target.exists():
-                failures.add(f"{where}: missing or out-of-repository relative link")
+            if target not in public_paths or not target.exists():
+                failures.add(f"{where}: relative link target is missing or not tracked")
 if failures:
     raise SystemExit("\n".join(sorted(failures)))
 print("Public docs: relative links and local reference checks passed")

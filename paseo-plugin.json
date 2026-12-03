@@ -1,0 +1,8 @@
+{
+  "id": "paseo-grok-build-cli",
+  "name": "Grok Build",
+  "description": "Run the official Grok Build CLI in Paseo through its native ACP stdio server",
+  "requirements": {
+    "paseo": ">=0.18.1"
+  }
+}
