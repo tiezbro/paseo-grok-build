@@ -14,6 +14,9 @@
     "server",
     "shared",
     "paseo-plugin.json",
+    "scripts/speed-service.py",
+    "scripts/reset-session-speed.mjs",
+    "scripts/start-speed-preview.py",
     "OVERVIEW.md",
     "README.md",
     "LICENSE"
@@ -21,10 +24,12 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "validate": "npm run typecheck && npm test"
+    "validate": "npm run typecheck && npm test",
+    "e2e:spec": "playwright test --workers=1"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.18.1",
+    "@playwright/test": "1.62.0",
     "@types/node": "^26.1.1",
     "typescript": "^7.0.2"
   },

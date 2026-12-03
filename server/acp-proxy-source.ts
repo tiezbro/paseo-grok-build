@@ -1,3 +1,5 @@
+export const SESSION_SPEED_DESCRIPTION = "Request priority processing for this session";
+
 export const ACP_PROXY_SOURCE = String.raw`"use strict";
 const { spawn } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
@@ -253,6 +255,30 @@ let vendorSequence = 0;
 const pendingByVendor = new Map();
 const pendingBySynthetic = new Map();
 
+// One proxy follows one native ACP session. The egress adapter keys the same
+// selection by Grok's x-grok-conv-id on the actual Responses request.
+const path = require("node:path");
+const dailySpeedDirectory = path.join(process.env.XDG_STATE_HOME || path.join(require("node:os").homedir(), ".local", "state"), "grok-build-speed", "daily");
+const speedDirectory = process.env.GROK_BUILD_SPEED_DIR ||
+  (fs.existsSync(path.join(dailySpeedDirectory, "enabled")) ? dailySpeedDirectory : undefined);
+const speedModels = new Set(["grok-4.6", "grok-4.7", "composer-2.5"]);
+let speedOptions = [];
+function speedFile() {
+  if (!speedDirectory || !path.isAbsolute(speedDirectory) ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(nativeSessionId || "")) return null;
+  if (speedOptions.some(option => option.id === "fast")) return null;
+  const model = speedOptions.find(option => option.id === "model");
+  if (!model || !speedModels.has(model.currentValue)) return null;
+  const info = fs.statSync(speedDirectory, { throwIfNoEntry: false });
+  if (!info || !info.isDirectory() || info.uid !== process.getuid() || (info.mode & 0o077)) return null;
+  return path.join(speedDirectory, nativeSessionId + ".fast");
+}
+function withSpeed(options) {
+  speedOptions = options;
+  const file = speedFile();
+  return file ? options.concat({ type: "boolean", category: "other", id: "fast", name: "Fast",
+    description: ${JSON.stringify(SESSION_SPEED_DESCRIPTION)}, currentValue: fs.existsSync(file) }) : options;
+}
 function vendorIdFor() {
   vendorSequence += 1;
   return "grok-vendor-" + proxyToken + "-" + String(vendorSequence);
@@ -407,6 +433,14 @@ createInterface({ input: child.stdout }).on("line", function (line) {
       newSessionRequestId = undefined;
     }
   }
+  if (speedDirectory) {
+    if (isRecord(message.result) && Array.isArray(message.result.configOptions)) {
+      message.result.configOptions = withSpeed(message.result.configOptions);
+    } else if (message.params?.update?.sessionUpdate === "config_option_update" &&
+               Array.isArray(message.params.update.configOptions)) {
+      message.params.update.configOptions = withSpeed(message.params.update.configOptions);
+    }
+  }
   if (
     typeof message.method === "string" &&
     methods.has(message.method) &&
@@ -449,6 +483,24 @@ createInterface({ input: process.stdin }).on("line", function (line) {
   ) {
     handleSyntheticResponse(message);
     return;
+  }
+  if (speedDirectory && message.method === "session/set_config_option" && message.params?.configId === "fast") {
+    try {
+      const file = speedFile();
+      if (file) {
+        if (message.params.sessionId !== nativeSessionId || typeof message.params.value !== "boolean") {
+          writePaseo({ jsonrpc: "2.0", id: message.id, error: { code: -32602, message: "Invalid Fast selection" } });
+          return;
+        }
+        if (message.params.value) fs.closeSync(fs.openSync(file, "a", 0o600));
+        else fs.rmSync(file, { force: true });
+        writePaseo({ jsonrpc: "2.0", id: message.id, result: { configOptions: withSpeed(speedOptions) } });
+        return;
+      }
+    } catch (error) {
+      writePaseo({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "Cannot save session speed" } });
+      return;
+    }
   }
   if (message.method === "initialize") {
     if (message.id !== undefined && message.id !== null) {

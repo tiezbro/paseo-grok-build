@@ -7,6 +7,18 @@ Independent Paseo plugin for the official [Grok Build CLI](https://docs.x.ai/bui
 - **Declared minimum:** Paseo **≥ 0.18.1** (`paseo-plugin.json`); **integration evidence in this release is on Paseo 0.18.1** with official Grok Build **1.0.97** on the daemon host (newer Paseo versions are not exhaustively re-tested here).
 - **Requirements:** `grok` on the daemon `PATH` (install Grok Build separately; the plugin does not ship or update the binary).
 
+## Session speed
+
+With the optional Linux loopback adapter, **Fast** requests priority processing for one Grok Build session. A new session starts at normal speed. The installed Grok CLI sends its Responses request to the adapter, which uses the native conversation ID to select the tier. Grok 4.6 and 4.7 keep their native thinking menu. Composer 2.5 has no thinking menu.
+
+To run a side-by-side web preview from a checkout, pass the built web directory and a private receipt file to `python3 scripts/start-speed-preview.py --web-dist WEB_DIST --receipt RECEIPT`. The three configured models must use a common Responses base URL. Each completed request records the inbound and forwarded tiers, conversation ID, reasoning effort, HTTP request ID when available, and an SSE response ID or stream digest. Stop the preview with Ctrl-C.
+
+For a persistent install, `scripts/speed-service.py --help` describes how to generate a systemd user unit targeting the original upstream. Enable and start that unit before the configuration owner routes the three models to its loopback port. After routing, create `enabled` in the private `$XDG_STATE_HOME/grok-build-speed/daily` directory (default state root `$HOME/.local/state`) and reload this plugin during an idle window. Other sessions keep normal speed unless their own Fast switch is on. The adapter receives credentials from each CLI request. Protect the local listener throughout the time the models point to it.
+
+Before reverting, clear each saved Fast override while the candidate is still active with `node scripts/reset-session-speed.mjs DAEMON_HOME AGENT_UUID PASEO_EXECUTABLE`. Restore the original model endpoints, remove the enable marker, restore the prior plugin and reload it. Stop the adapter after traffic has returned to the original endpoint. Reloading the plugin while a Grok turn is running interrupts that turn.
+
+The browser regression runs against a local synthetic Responses server using `MAACS_WEB_DIST=WEB_DIST npm run e2e:spec -- e2e/browser/session-speed.spec.mjs`. Install Playwright Chromium or set `GROK_TEST_CHROMIUM` to an installed Chromium executable. The test requires the Grok and Paseo CLIs and Python 3.11 or later.
+
 ## Install
 
 Use Paseo’s plugin installer (`paseo plugin install --help`).

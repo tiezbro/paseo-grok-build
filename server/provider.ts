@@ -5,6 +5,7 @@ import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
+import { createSessionSpeedTransformer } from "./session-speed.ts";
 import { createConfigErrorTransformer } from "./config-errors.ts";
 import { createGrokBuildInstallation } from "./installation.ts";
 import { attachMcpBridge, MCP_METHODS } from "./mcp.ts";
@@ -98,6 +99,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
             plan.transformer,
             mcp.transformer,
             createToolDetailTransformer(),
+            createSessionSpeedTransformer(),
             createConfigErrorTransformer(),
           ],
         });
