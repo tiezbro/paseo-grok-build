@@ -1,7 +1,14 @@
 # Grok Build
 
-Runs the official Grok Build CLI on the Paseo daemon host and connects Paseo to its native ACP server: `grok agent stdio`. Grok Build remains the executor, so sessions, tools and replies are the CLI's own.
+Runs the official Grok Build CLI on the Paseo daemon host and connects Paseo to its native ACP server (`grok agent stdio`). Sessions, tools, and replies are Grok’s own.
 
-Install Grok Build separately on the daemon machine and make sure `grok` is on the daemon's `PATH`. Paseo then offers a `Grok Build` provider for new sessions.
+**Package:** `paseo-grok-build-cli` **0.1.0** · **Repo:** [tiezbro/paseo-grok-build](https://github.com/tiezbro/paseo-grok-build) · **Needs:** Paseo ≥ 0.18.1, `grok` on daemon `PATH`
 
-The plugin contains adapter code only. It does not bundle, download or update the Grok binary, and it reads no credentials. Paseo's three rewind scopes use Grok's native rewind points, and `/grok-fork` opens a new session that inherits the current session's native history and rewind points.
+**Install (official CLI):**
+
+```bash
+paseo plugin install /absolute/path/to/paseo-grok-build-cli
+# or: paseo plugin install git:tiezbro/paseo-grok-build
+```
+
+Pick provider **Grok Build** when creating a session. Native rewind and `/grok-fork` use Grok’s rewind points. The plugin does not bundle Grok, hold credentials, or download models.

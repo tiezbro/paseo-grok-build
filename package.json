@@ -4,6 +4,10 @@
   "description": "Paseo provider plugin for the official Grok Build CLI",
   "type": "module",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tiezbro/paseo-grok-build.git"
+  },
   "files": [
     "index.server.ts",
     "index.client.ts",
