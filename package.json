@@ -6,7 +6,9 @@
   "license": "Apache-2.0",
   "files": [
     "index.server.ts",
+    "index.client.ts",
     "server",
+    "shared",
     "paseo-plugin.json",
     "OVERVIEW.md",
     "README.md",
@@ -24,5 +26,8 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
   }
 }
