@@ -26,20 +26,27 @@ jobs:
     outputs:
       release_tag: ${{ steps.release_tag.outputs.value }}
     steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
       - id: release_tag
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
         run: |
+          set -euo pipefail
           if [[ "${{ github.event_name }}" == workflow_dispatch ]]; then
+            [[ "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+              echo "Invalid release_tag (expected vX.Y.Z): $INPUT_TAG" >&2
+              exit 1
+            }
             printf 'value=%s\n' "$INPUT_TAG" >> "$GITHUB_OUTPUT"
           else
-            printf 'value=%s\n' "${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+            tag="${GITHUB_REF#refs/tags/}"
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            printf 'value=%s\n' "$tag" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: refs/tags/${{ steps.release_tag.outputs.value }}
       - uses: actions/setup-node@v7.0.0
         with:
           node-version: 24
@@ -115,36 +122,50 @@ jobs:
           version="${RELEASE_TAG#v}"
           package_file="release-package/paseo-grok-build-cli-${version}.tgz"
           contents_file="release-package/npm-pack-contents.txt"
-          upload_asset() {
+
+          reconcile_asset() {
             local local_path="$1"
-            local asset_name="$(basename "$local_path")"
+            local asset_name
+            asset_name="$(basename "$local_path")"
             local local_sha
             local_sha="$(sha256sum "$local_path" | awk '{print $1}')"
-            if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              return 0
-            fi
-            local asset_id
-            asset_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" --jq ".assets[] | select(.name==\"${asset_name}\") | .id" | head -n1 || true)"
-            if [[ -z "$asset_id" ]]; then
-              gh release upload "$RELEASE_TAG" "$local_path" --repo "$GITHUB_REPOSITORY" --clobber=false
-              return 0
-            fi
-            local tmp
-            tmp="$(mktemp)"
-            gh api "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" -H "Accept: application/octet-stream" > "$tmp"
-            local remote_sha
-            remote_sha="$(sha256sum "$tmp" | awk '{print $1}')"
-            rm -f "$tmp"
-            if [[ "$remote_sha" == "$local_sha" ]]; then
-              echo "Release asset ${asset_name} already matches; skipping upload."
+            local remote_digest
+            remote_digest="$(jq -r --arg n "$asset_name" '.assets[] | select(.name==$n) | .digest // empty' <<<"$assets_json" | head -n1)"
+            if [[ -z "$remote_digest" ]]; then
+              if jq -e --arg n "$asset_name" '.assets[] | select(.name==$n)' <<<"$assets_json" >/dev/null; then
+                local asset_id
+                asset_id="$(jq -r --arg n "$asset_name" '.assets[] | select(.name==$n) | .id' <<<"$assets_json" | head -n1)"
+                local tmp
+                tmp="$(mktemp)"
+                gh api "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" -H "Accept: application/octet-stream" > "$tmp"
+                local remote_sha
+                remote_sha="$(sha256sum "$tmp" | awk '{print $1}')"
+                rm -f "$tmp"
+                if [[ "$remote_sha" == "$local_sha" ]]; then
+                  echo "Release asset ${asset_name} already matches; skipping upload."
+                else
+                  echo "Release asset ${asset_name} differs from local build; refusing to overwrite." >&2
+                  exit 1
+                fi
+              else
+                gh release upload "$RELEASE_TAG" "$local_path" --repo "$GITHUB_REPOSITORY" --clobber=false
+              fi
             else
-              echo "Release asset ${asset_name} differs from local build; refusing to overwrite." >&2
-              exit 1
+              local normalized="${remote_digest#sha256:}"
+              if [[ "$normalized" == "$local_sha" ]]; then
+                echo "Release asset ${asset_name} already matches digest; skipping upload."
+              else
+                echo "Release asset ${asset_name} digest mismatch; refusing to overwrite." >&2
+                exit 1
+              fi
             fi
           }
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            upload_asset "$package_file"
-            upload_asset "$contents_file"
-          else
+
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" "$package_file" "$contents_file" --verify-tag --generate-notes --repo "$GITHUB_REPOSITORY"
+            exit 0
           fi
+
+          assets_json="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets)"
+          reconcile_asset "$package_file"
+          reconcile_asset "$contents_file"
