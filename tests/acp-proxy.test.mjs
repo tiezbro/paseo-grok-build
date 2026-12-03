@@ -95,6 +95,20 @@ const truncatedSecret = fixture(
   "truncated-secret.cjs",
   'process.stderr.write("SECRET-FRAGMENT " + "X".repeat(20000) + "\\nvisible-tail-line\\n"); process.exit(9);\n',
 );
+const chunkedPartialLine = fixture(
+  "chunked-partial-line.cjs",
+  [
+    'process.stderr.write("P".repeat(20000));',
+    "setTimeout(() => {",
+    '  process.stderr.write("DROPPED-PARTIAL-CHUNK-NO-NEWLINE");',
+    "  setTimeout(() => {",
+    '    process.stderr.write("\\nGOOD-DIAGNOSTIC-LINE\\n");',
+    "    process.exit(9);",
+    "  }, 40);",
+    "}, 40);",
+    "",
+  ].join("\n"),
+);
 const normal = fixture(
   "normal.cjs",
   [
@@ -271,6 +285,22 @@ test("a truncated tail never exposes a partial secret line", async () => {
     assert.match(message.error.message, /\[stderr truncated\]/);
     assert.match(message.error.message, /visible-tail-line/);
     assert.doesNotMatch(message.error.message, /SECRET-FRAGMENT/);
+  } finally {
+    proxy.close();
+  }
+});
+
+test("after a limit flush with no newline, multi-chunk stderr drops the partial line then keeps the next full line", async () => {
+  const proxy = startProxy(chunkedPartialLine);
+  try {
+    proxy.send(initialize(51));
+    const message = await proxy.next();
+    assert.equal(message.id, 51);
+    assert.match(message.error.message, /exit code 9/);
+    assert.match(message.error.message, /\[stderr truncated\]/);
+    assert.match(message.error.message, /GOOD-DIAGNOSTIC-LINE/);
+    assert.doesNotMatch(message.error.message, /DROPPED-PARTIAL-CHUNK-NO-NEWLINE/);
+    assert.doesNotMatch(message.error.message, /P{20,}/);
   } finally {
     proxy.close();
   }

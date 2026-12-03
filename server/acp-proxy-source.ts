@@ -16,6 +16,7 @@ const output = process.stdout;
 const STDERR_LIMIT = 16384;
 const STARTUP_FAILURE_WAIT_MS = 10000;
 const childStderr = { text: "", truncated: false };
+let discardStderrUntilNewline = false;
 let initializeRequestId = undefined;
 let initializeSettled = false;
 let initializeFailureSent = false;
@@ -31,13 +32,27 @@ child.stderr.setEncoding("utf8");
 child.stderr.on("data", function (chunk) {
   // Keep draining to avoid backpressure, but only retain the startup window.
   if (initializeSettled || initializeFailureSent) return;
-  childStderr.text += String(chunk);
-  if (childStderr.text.length > STDERR_LIMIT) {
+  let piece = String(chunk);
+  if (discardStderrUntilNewline) {
+    const discardBreak = piece.indexOf("\n");
+    if (discardBreak === -1) return;
+    discardStderrUntilNewline = false;
+    piece = piece.slice(discardBreak + 1);
+    if (!piece) return;
+  }
+  childStderr.text += piece;
+  while (childStderr.text.length > STDERR_LIMIT) {
     const cut = childStderr.text.length - STDERR_LIMIT;
     const newline = childStderr.text.indexOf("\n", cut);
     // Drop the partial first line so a truncated tail never starts with a
     // value whose key was cut off.
-    childStderr.text = newline === -1 ? "" : childStderr.text.slice(newline + 1);
+    if (newline === -1) {
+      childStderr.text = "";
+      childStderr.truncated = true;
+      discardStderrUntilNewline = true;
+      break;
+    }
+    childStderr.text = childStderr.text.slice(newline + 1);
     childStderr.truncated = true;
   }
 });
@@ -377,6 +392,7 @@ createInterface({ input: child.stdout }).on("line", function (line) {
       initializeSettled = true;
       childStderr.text = "";
       childStderr.truncated = false;
+      discardStderrUntilNewline = false;
       if (childExitTimer !== null) {
         clearTimeout(childExitTimer);
         childExitTimer = null;
