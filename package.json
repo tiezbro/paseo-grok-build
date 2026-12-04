@@ -1,12 +1,32 @@
 {
   "name": "paseo-grok-build",
   "version": "0.2.1",
-  "description": "Paseo provider plugin for the official Grok Build CLI",
+  "description": "Independent Paseo provider plugin for the official Grok Build CLI over native ACP",
   "type": "module",
+  "author": {
+    "name": "tiezbro"
+  },
+  "homepage": "https://github.com/tiezbro/paseo-grok-build#readme",
+  "bugs": {
+    "url": "https://github.com/tiezbro/paseo-grok-build/issues"
+  },
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tiezbro/paseo-grok-build.git"
+  },
+  "keywords": [
+    "acp",
+    "agent",
+    "agent-client-protocol",
+    "grok",
+    "grok-build",
+    "paseo",
+    "paseo-plugin",
+    "xai"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "files": [
     "index.server.ts",
@@ -19,6 +39,8 @@
     "scripts/start-speed-preview.py",
     "OVERVIEW.md",
     "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
