@@ -2,14 +2,14 @@
 
 Independent Paseo plugin for the official [Grok Build CLI](https://docs.x.ai/build/overview). Grok Build stays the executor; this package connects Paseo to `grok agent stdio` over ACP on the daemon host.
 
-- **npm package name:** `paseo-grok-build-cli` (version **0.1.0**)
+- **npm package name:** `paseo-grok-build-cli` (version **0.2.0**)
 - **Repository:** [github.com/tiezbro/paseo-grok-build](https://github.com/tiezbro/paseo-grok-build)
-- **Declared minimum:** Paseo **≥ 0.18.1** (`paseo-plugin.json`); **integration evidence in this release is on Paseo 0.18.1** with official Grok Build **1.0.97** on the daemon host (newer Paseo versions are not exhaustively re-tested here).
+- **Declared minimum:** Paseo **≥ 0.18.1** (`paseo-plugin.json`); **integration evidence in this release is on Paseo 0.18.1** with official Grok Build **1.0.100** on the daemon host (newer Paseo versions are not exhaustively re-tested here).
 - **Requirements:** `grok` on the daemon `PATH` (install Grok Build separately; the plugin does not ship or update the binary).
 
 ## Session speed
 
-With the optional Linux loopback adapter, the **Fast** lightning button requests priority processing for one Grok Build session. A new session starts at normal speed. The installed Grok CLI sends its Responses request to the adapter, which uses the native conversation ID to select the tier. Grok 4.6 and 4.7 keep their native thinking menu. Composer 2.5 has no thinking menu.
+With the optional Linux loopback adapter, the **Fast** lightning button requests priority processing for one Grok Build session. Fast is off by default. The browser can remember the last selection for a new draft. The installed Grok CLI sends its Responses request to the adapter, which uses the native conversation ID to select the tier. Grok 4.6 and 4.7 keep their native thinking menu. Composer 2.5 has no thinking menu.
 
 To run a side-by-side web preview from a checkout, pass the built web directory and a private receipt file to `python3 scripts/start-speed-preview.py --web-dist WEB_DIST --receipt RECEIPT`. The three configured models must use a common Responses base URL. Each completed request records the inbound and forwarded tiers, conversation ID, reasoning effort, HTTP request ID when available, and an SSE response ID or stream digest. Stop the preview with Ctrl-C.
 
@@ -23,10 +23,10 @@ The browser regression runs against a local synthetic Responses server using `MA
 
 Use Paseo’s plugin installer (`paseo plugin install --help`).
 
-**From npm (after publish):**
+**From npm:**
 
 ```bash
-paseo plugin install npm:paseo-grok-build-cli@0.1.0
+paseo plugin install npm:paseo-grok-build-cli@0.2.0
 ```
 
 From this GitHub repository (when the daemon can reach Git):
@@ -43,7 +43,7 @@ paseo plugin install /absolute/path/to/paseo-grok-build-cli
 
 After install, enable the plugin if needed, then create a session with provider **`Grok Build`** (`grok-build`).
 
-Development on an existing install:
+For a development reload, use the installation ID shown by `paseo plugin ls`. For example, on an npm install:
 
 ```bash
 paseo plugin reload paseo-grok-build-cli
@@ -56,11 +56,13 @@ Native ACP flows exercised on the integration branch include: session lifecycle,
 ## Limits (accurate)
 
 - **Opt-in provider** for new sessions only; does not change other providers.
-- **No bundled Grok binary** or credentials in this package. Model calls use the **Grok CLI’s own configuration** (account, API keys, and endpoints you already set up in Grok Build—including third-party or custom API routes where Grok supports them). This plugin does not route or store those credentials.
+- **No bundled Grok binary** or credentials in this package. Model calls use the **Grok CLI’s own configuration** (account, API keys, and endpoints you already set up in Grok Build—including third-party or custom API routes where Grok supports them). When Fast is enabled through the local adapter, it forwards the request to the configured upstream. The adapter does not save credentials.
 - Paseo chat is **not** the full Grok TUI: e.g. `/btw` is ordinary chat text, not a native side panel; use a Paseo terminal with the official TUI when you need those commands.
 - **Session second directory** (`additionalDirectories`) is not supported on Grok 1.0.97; adding a directory at session creation fails on current Grok.
 - **Missing `grok` on PATH** is reported by Paseo provider availability (`Provider not available`); detailed `grok not found` text is in provider diagnostics.
 - **Share / online-only** Grok features depend on account, network, and Grok version; not all are verified through Paseo UI.
+
+The context meter shows the native session window and displays cumulative cost when Grok supplies a positive amount. The web panel rounds dollars to two decimal places.
 
 ## Session commands, queue, and side questions
 

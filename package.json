@@ -1,6 +1,6 @@
 {
   "name": "paseo-grok-build-cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Paseo provider plugin for the official Grok Build CLI",
   "type": "module",
   "license": "Apache-2.0",

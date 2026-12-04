@@ -1,5 +1,6 @@
-## Unreleased
+## 0.2.0
 
-- Show the lightning icon on the session Fast button in the composer.
-
-- Add an opt-in Fast switch for individual Grok 4.6, Grok 4.7 and Composer 2.5 sessions routed through the local Responses adapter. Session restores and model switches keep the selection. Include an isolated web preview, a systemd user service generator, and a tool to clear saved overrides before rolling back.
+- Use the Fast lightning button to request priority processing for one Grok session through the optional local Responses adapter. Switching models and restoring a session preserve its speed setting.
+- Keep the confirmed Agent or Plan selection when the CLI acknowledges the change without sending a second notification.
+- Show the cumulative cost in the context panel when Grok reports it in USD ticks. The panel uses the host’s currency formatting.
+- Show the official Grok mark in the provider picker.

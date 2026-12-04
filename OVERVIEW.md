@@ -2,12 +2,12 @@
 
 Runs the official Grok Build CLI on the Paseo daemon host and connects Paseo to its native ACP server (`grok agent stdio`). Sessions, tools, and replies are Grok’s own.
 
-**Package:** `paseo-grok-build-cli` **0.1.0** · **Repo:** [tiezbro/paseo-grok-build](https://github.com/tiezbro/paseo-grok-build) · **Minimum Paseo:** ≥ 0.18.1 (validated on **0.18.1**) · **`grok` on daemon `PATH`**
+**Package:** `paseo-grok-build-cli` **0.2.0** · **Repo:** [tiezbro/paseo-grok-build](https://github.com/tiezbro/paseo-grok-build) · **Minimum Paseo:** ≥ 0.18.1 (validated on **0.18.1**) · **`grok` on daemon `PATH`**
 
 **Install:**
 
 ```bash
-paseo plugin install npm:paseo-grok-build-cli@0.1.0
+paseo plugin install npm:paseo-grok-build-cli@0.2.0
 ```
 
 ```bash
