@@ -67,6 +67,7 @@ async function openSession(connection, events, cwd, extra = {}) {
       mcpServers: {},
       settings: {},
       persist: true,
+      ...(extra.mode ? { mode: extra.mode } : {}),
     },
     history: extra.history ?? "skip",
     ...(extra.persistence ? { persistence: extra.persistence } : {}),
@@ -127,6 +128,40 @@ test("session config lists native modes and applies a mode switch", async () => 
     assert.equal(lastConfig(events, sessionId).mode, "plan");
   } finally {
     await connection.close();
+  }
+});
+
+test("an acknowledged mode survives a quiet ACP reply on create, configure and restore", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "grok-mode-readback-"));
+  const logPath = join(dir, "agent.ndjson");
+  // Grok 1.0.100 sends no current_mode_update for an already selected mode.
+  const launch = { FAKE_AGENT_QUIET_MODE_ACK: "1" };
+  const first = await connectProvider(logPath, launch);
+  let saved;
+  try {
+    const id = await openSession(first.connection, first.events, dir, { mode: "default" });
+    assert.equal(lastConfig(first.events, id).mode, "default");
+    saved = first.events.find((e) => e.type === "session.opened" && e.sessionId === id).persistence;
+    const select = (mode) => request(first.connection, first.events, {
+      type: "session.configure", sessionId: id, changes: { mode },
+    });
+    for (const mode of ["plan", "default", "ask", "plan"]) {
+      assert.equal((await select(mode)).type, "request.completed");
+      assert.equal(lastConfig(first.events, id).mode, mode);
+    }
+    assert.equal((await select("bad-mode")).type, "request.failed");
+    assert.equal(lastConfig(first.events, id).mode, "plan");
+  } finally {
+    await first.connection.close();
+  }
+  const restored = await connectProvider(logPath, { ...launch, FAKE_AGENT_REPLAY_MODE: "plan" });
+  try {
+    const id = await openSession(restored.connection, restored.events, dir, {
+      persistence: saved, history: "replay", mode: "default",
+    });
+    assert.equal(lastConfig(restored.events, id).mode, "default");
+  } finally {
+    await restored.connection.close();
   }
 });
 

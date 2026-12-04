@@ -131,7 +131,8 @@ const handleRequest = (message) => {
       return;
     }
     log({ kind: "set-mode", sessionId: params?.sessionId, modeId: params?.modeId });
-    if (session) notifyMode(session, params.modeId);
+    if (session && process.env.FAKE_AGENT_QUIET_MODE_ACK) session.mode = params.modeId;
+    else if (session) notifyMode(session, params.modeId);
     send({ id, result: {} });
     return;
   }
