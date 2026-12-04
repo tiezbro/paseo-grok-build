@@ -5,8 +5,10 @@ import type { AcpRequest, AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type {
   ProviderConnection,
   ProviderEvent,
+  ProviderInput,
   ProviderMetric,
   ProviderNotice,
+  ProviderPrompt,
   ProviderUsage,
 } from "@getpaseo/plugin/server/provider";
 
@@ -33,6 +35,11 @@ export interface GrokContextReading {
   maxTokens: number;
 }
 
+export interface GrokContextCommand {
+  clientMessageId: string;
+  nativeOutput: boolean;
+  turnId?: string;
+}
 
 type JsonRecord = Record<string, unknown>;
 
@@ -41,6 +48,7 @@ interface SessionState {
   request?: AcpRequest;
   turnUsage?: GrokTurnUsage;
   lastTokenUsage?: ProviderUsage;
+  contextCommand?: GrokContextCommand;
   context?: GrokContextReading;
   totalCostUsd?: number;
   usageKey?: string;
@@ -94,6 +102,16 @@ export function formatTokenCount(tokens: number): string {
   const tenthsOfThousands = Math.round(count / 100);
   if (tenthsOfThousands < 10000) return `${(tenthsOfThousands / 10).toFixed(1)}K`;
   return `${(Math.round(count / 100000) / 10).toFixed(1)}M`;
+}
+
+function formatExactCount(tokens: number): string {
+  return String(Math.round(tokens)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function contextTokenLine(label: string, tokens: number | undefined, suffix = ""): string {
+  return tokens === undefined
+    ? `${label}: not reported${suffix}`
+    : `${label}: ${formatExactCount(tokens)} tokens${suffix}`;
 }
 
 function tokenPair(input: number, output: number): string {
@@ -195,6 +213,76 @@ export function contextFromSessionInfo(payload: unknown): GrokContextReading | n
   return { usedTokens: used, maxTokens: max };
 }
 
+export function isContextCommandPrompt(prompt: ProviderPrompt): boolean {
+  const input = prompt.input;
+  if (input.type === "command") return input.name === "context" && input.arguments.trim() === "";
+  if (input.content.length !== 1) return false;
+  const part = input.content[0];
+  return part.type === "text" && part.text.trim() === "/context";
+}
+
+export function contextReportFromSessionInfo(payload: unknown): string | null {
+  const root = unwrapResult(payload);
+  const context = record(root?.context) ?? root;
+  if (!context) return null;
+  const used = finiteNumber(context.used);
+  const total = finiteNumber(context.total);
+  if (used === undefined || used < 0 || total === undefined || total <= 0) return null;
+
+  const lines = ["Context usage (native)"];
+  const pct = finiteNumber(context.usagePct);
+  lines.push(
+    `Used: ${formatExactCount(used)} / ${formatExactCount(total)} tokens` +
+      (pct === undefined ? " (percent not reported)" : ` (${Math.round(pct)}%)`),
+  );
+  const free = finiteNumber(context.freeTokens);
+  lines.push(`Free: ${free === undefined ? "not reported" : `${formatExactCount(free)} tokens`}`);
+  const threshold = finiteNumber(context.autoCompactThresholdPercent);
+  lines.push(
+    `Auto-compact at: ${threshold === undefined ? "not reported" : `${Math.round(threshold)}% of window`}`,
+  );
+  lines.push("");
+  lines.push(contextTokenLine("System prompt", finiteNumber(context.systemPromptTokens)));
+  const messageTokens = finiteNumber(context.messageTokens);
+  const messageCount = finiteNumber(context.messageCount);
+  const messageSuffix =
+    messageCount === undefined ? "" : ` (${formatExactCount(messageCount)} messages)`;
+  lines.push(contextTokenLine("Messages", messageTokens, messageSuffix));
+  lines.push("Reasoning/overhead: not reported by Grok session info");
+  lines.push("");
+  lines.push("Already counted by Grok (informational; not added again):");
+  const toolTokens = finiteNumber(context.toolDefinitionsTokens);
+  const toolCount = finiteNumber(context.toolDefinitionsCount);
+  const toolSuffix = toolCount === undefined ? "" : ` (${formatExactCount(toolCount)} tools)`;
+  lines.push(`- ${contextTokenLine("Tool definitions", toolTokens, toolSuffix)}`);
+  const categories = Array.isArray(context.usageCategories) ? context.usageCategories : [];
+  for (const entry of categories) {
+    const row = record(entry);
+    const label = text(row?.label);
+    if (!label) continue;
+    const tokens = finiteNumber(row?.tokens);
+    const detail = text(row?.detail);
+    const suffix = detail ? ` (${detail})` : "";
+    lines.push(`- ${contextTokenLine(label, tokens, suffix)}`);
+  }
+  const counts: string[] = [];
+  const countLabel = (count: number, one: string, many: string) =>
+    `${formatExactCount(count)} ${count === 1 ? one : many}`;
+  const turns = finiteNumber(context.turnCount);
+  if (turns !== undefined) counts.push(countLabel(turns, "turn", "turns"));
+  const toolCalls = finiteNumber(context.toolCallCount);
+  if (toolCalls !== undefined) counts.push(countLabel(toolCalls, "tool call", "tool calls"));
+  const compactions = finiteNumber(context.compactionCount);
+  if (compactions !== undefined) counts.push(countLabel(compactions, "compaction", "compactions"));
+  if (counts.length > 0) {
+    lines.push("");
+    lines.push(`Session counts: ${counts.join(", ")}`);
+  }
+  lines.push("");
+  lines.push("Cost: not reported by /context");
+  return lines.join("\n");
+}
+
 export function turnUsageFromNotification(params: unknown): GrokTurnUsage | null {
   const update = record(record(params)?.update);
   if (!update || update.sessionUpdate !== "turn_completed") return null;
@@ -237,6 +325,54 @@ export class GrokUsageTracker {
     if (state.nativeSessionId === nativeSessionId) return;
     state.nativeSessionId = nativeSessionId;
     this.refreshContext(sessionId);
+  }
+
+  observePrompt(input: ProviderInput): void {
+    if (input.type !== "session.prompt") return;
+    const state = this.state(input.sessionId);
+    if (isContextCommandPrompt(input.prompt)) {
+      state.contextCommand = { clientMessageId: input.prompt.clientMessageId, nativeOutput: false };
+    } else {
+      state.contextCommand = undefined;
+    }
+  }
+
+  markContextNativeOutput(sessionId: string): void {
+    const pending = this.sessions.get(sessionId)?.contextCommand;
+    if (pending) pending.nativeOutput = true;
+  }
+
+  rememberContextTurn(sessionId: string, clientMessageId: string, turnId: string): void {
+    const pending = this.sessions.get(sessionId)?.contextCommand;
+    if (pending?.clientMessageId === clientMessageId) pending.turnId = turnId;
+  }
+
+  takeContextCommand(sessionId: string, turnId: string): GrokContextCommand | null {
+    const state = this.sessions.get(sessionId);
+    const pending = state?.contextCommand;
+    if (!state || !pending || pending.turnId !== turnId) return null;
+    state.contextCommand = undefined;
+    return pending;
+  }
+
+  dropContextCommand(sessionId: string, turnId: string): void {
+    const state = this.sessions.get(sessionId);
+    if (state?.contextCommand?.turnId === turnId) state.contextCommand = undefined;
+  }
+
+  dropContextPrompt(sessionId: string, clientMessageId: string): void {
+    const state = this.sessions.get(sessionId);
+    if (state?.contextCommand?.clientMessageId === clientMessageId) {
+      state.contextCommand = undefined;
+    }
+  }
+
+  async readSessionInfo(sessionId: string): Promise<unknown> {
+    const state = this.sessions.get(sessionId);
+    if (!state?.nativeSessionId || !state.request) {
+      throw new Error("Grok session info is unavailable");
+    }
+    return await state.request("_x.ai/session/info", { sessionId: state.nativeSessionId });
   }
 
   observeNotification(sessionId: string, method: string, params: unknown): void {
@@ -491,6 +627,9 @@ export function attachUsageEvents(
 
   const unsubscribeConnection = connection.onEvent((event) => {
     let outgoing = event;
+    if (event.type === "timeline.item" && event.item.type === "assistant_message") {
+      tracker.markContextNativeOutput(event.sessionId);
+    }
     if (event.type === "session.opened") {
       const persistence = record(event.persistence?.data);
       const nativeSessionId = text(persistence?.sessionId);
@@ -506,6 +645,7 @@ export function attachUsageEvents(
       if (event.state === "started") flush(event.sessionId);
       if (event.state === "started" || event.state === "canceled" || event.state === "failed") {
         tracker.clearTurnUsage(event.sessionId);
+        if (event.state !== "started") tracker.dropContextCommand(event.sessionId, event.turnId);
       } else if (event.state === "completed") {
         const usage = tracker.takeTurnUsage(event.sessionId);
         if (usage) {
@@ -513,6 +653,31 @@ export function attachUsageEvents(
           if (metrics.length > 0) outgoing = { ...event, metrics };
         }
         tracker.refreshSessionSummary(event.sessionId);
+        const pending = tracker.takeContextCommand(event.sessionId, event.turnId);
+        if (pending && !pending.nativeOutput) {
+          void tracker
+            .readSessionInfo(event.sessionId)
+            .then((payload) => {
+              const text = contextReportFromSessionInfo(payload);
+              if (!text || !opened.has(event.sessionId)) return;
+              publish({
+                type: "timeline.item",
+                sessionId: event.sessionId,
+                item: {
+                  id: `grok-context-${pending.clientMessageId}`,
+                  type: "assistant_message",
+                  text,
+                },
+              });
+            })
+            .catch(() => undefined);
+        }
+      }
+    } else if (event.type === "session.prompt_result") {
+      if (event.result.type === "turn" || event.result.type === "steer") {
+        tracker.rememberContextTurn(event.sessionId, event.clientMessageId, event.result.turnId);
+      } else if (event.result.type === "failed") {
+        tracker.dropContextPrompt(event.sessionId, event.clientMessageId);
       }
     } else if (event.type === "session.closed") {
       opened.delete(event.sessionId);
@@ -531,7 +696,10 @@ export function attachUsageEvents(
   return {
     version: connection.version,
     capabilities,
-    send: (input) => connection.send(input),
+    send: (input) => {
+      tracker.observePrompt(input);
+      return connection.send(input);
+    },
     onEvent(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
