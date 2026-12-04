@@ -98,8 +98,6 @@ grok agent stdio → local loopback Responses adapter (per-session tier) → con
 paseo plugin install npm:paseo-grok-build@0.2.1
 ```
 
-> **旧包名说明：** 之前的 npm 包名 `paseo-grok-build-cli` 仍保留给既有安装使用。从 `0.2.1` 起，新安装请使用 `paseo-grok-build`。Paseo 插件清单 ID（`paseo-grok-build-cli`）与 Provider ID（`grok-build`）均保持不变。
-
 **从 GitHub 安装（daemon 主机可访问 Git 时）：**
 
 ```bash
@@ -118,7 +116,7 @@ paseo plugin install /absolute/path/to/paseo-grok-build
 
 ```bash
 paseo plugin ls
-paseo plugin reload paseo-grok-build-cli
+paseo plugin reload paseo-grok-build
 ```
 
 注意：在 Grok 轮次运行期间重载插件会中断当前轮次。
@@ -161,7 +159,7 @@ python3 scripts/start-speed-preview.py --web-dist WEB_DIST --receipt RECEIPT
    ```bash
    mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/grok-build-speed/daily"
    touch "${XDG_STATE_HOME:-$HOME/.local/state}/grok-build-speed/daily/enabled"
-   paseo plugin reload paseo-grok-build-cli
+   paseo plugin reload paseo-grok-build
    ```
 
 其他会话在未开启自身 **Fast** 开关时保持普通速度。适配器仅从每次 CLI 请求中接收并转发凭据，不保存凭据；只要模型路由仍指向本地监听端口，请确保该本地监听受到保护。

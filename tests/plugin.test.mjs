@@ -21,7 +21,7 @@ test("registers the Grok Build provider through the public plugin API", () => {
 test("plugin manifest declares the supported Paseo version", () => {
   const manifest = JSON.parse(readFileSync(new URL("../paseo-plugin.json", import.meta.url), "utf8"));
 
-  assert.equal(manifest.id, "paseo-grok-build-cli");
+  assert.equal(manifest.id, "paseo-grok-build");
   assert.equal(manifest.requirements.paseo, ">=0.18.1");
 });
 

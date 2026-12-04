@@ -6,11 +6,12 @@ All notable changes to `paseo-grok-build` are recorded here.
 
 ### Changed
 
-- Publish the plugin on npm under the shorter package name `paseo-grok-build`. Existing installations using `paseo-grok-build-cli` keep their Paseo plugin identity (`paseo-grok-build-cli`) and provider ID (`grok-build`), and the previous npm package remains available.
+- Rename the npm package and Paseo plugin manifest ID to `paseo-grok-build` (retiring the temporary `paseo-grok-build-cli` package name). The provider ID (`grok-build`) is unchanged.
+- Polish bilingual documentation (`README.md` and `README.zh-CN.md`), repository metadata, and the capability comparison against Paseo's built-in generic Grok ACP preset.
 
 ### Upgrade
 
-- For new installations, run `paseo plugin install npm:paseo-grok-build@0.2.1`. No configuration migration is required for existing sessions.
+- Install with `paseo plugin install npm:paseo-grok-build@0.2.1`. Existing Grok CLI settings and sessions require no migration.
 
 ## 0.2.0 - 2026-12-03
 

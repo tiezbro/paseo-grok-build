@@ -59,10 +59,7 @@ jobs:
           test -f package.json
           test -f paseo-plugin.json
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          case "$RELEASE_TAG" in
-            v0.1.0|v0.2.0) package_name=paseo-grok-build-cli ;;
-            *) package_name=paseo-grok-build ;;
-          esac
+          package_name=paseo-grok-build
           EXPECTED_PACKAGE="$package_name" node -e 'const p = require("./package.json"); if (p.name !== process.env.EXPECTED_PACKAGE || p.private || "v" + p.version !== process.env.RELEASE_TAG) process.exit(1)'
           printf 'package_name=%s\n' "$package_name" >> "$GITHUB_OUTPUT"
           git fetch --no-tags origin main

@@ -98,8 +98,6 @@ Enable plugins on your Paseo daemon, then install `paseo-grok-build` using Paseo
 paseo plugin install npm:paseo-grok-build@0.2.1
 ```
 
-> **Legacy package note:** The previous npm package, `paseo-grok-build-cli`, remains available for existing installs. Starting with `0.2.1`, use `paseo-grok-build` for new installs. The Paseo manifest ID (`paseo-grok-build-cli`) and provider ID (`grok-build`) are unchanged.
-
 **From GitHub (when the daemon host can reach Git):**
 
 ```bash
@@ -118,7 +116,7 @@ To reload the plugin during development or after an update, check the installati
 
 ```bash
 paseo plugin ls
-paseo plugin reload paseo-grok-build-cli
+paseo plugin reload paseo-grok-build
 ```
 
 Reloading the plugin while a Grok turn is running interrupts that turn.
@@ -161,7 +159,7 @@ python3 scripts/start-speed-preview.py --web-dist WEB_DIST --receipt RECEIPT
    ```bash
    mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/grok-build-speed/daily"
    touch "${XDG_STATE_HOME:-$HOME/.local/state}/grok-build-speed/daily/enabled"
-   paseo plugin reload paseo-grok-build-cli
+   paseo plugin reload paseo-grok-build
    ```
 
 Other sessions stay at normal speed unless their own **Fast** switch is turned on. The adapter receives request credentials from each CLI call and forwards them without saving them; protect the local loopback listener for as long as models point to it.
