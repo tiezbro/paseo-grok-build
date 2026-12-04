@@ -9,43 +9,60 @@
 
 [English](./README.md) | [中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
-`paseo-grok-build` 是面向官方 [Grok Build CLI](https://docs.x.ai/build/overview) 的独立 Paseo Provider 插件。执行器仍然是官方 Grok Build；本插件在 daemon 主机上通过原生 ACP（`grok agent stdio`）把 Grok Build 接入 Paseo，无需改动 Paseo 本体。[最新稳定版（`0.2.1`）](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.1)声明最低支持 Paseo **≥ 0.18.1**，`0.2.0` 的运行时集成验收基线为 Paseo **0.18.1** 与官方 Grok Build **1.0.100**。
+`paseo-grok-build` 是面向官方 [Grok Build CLI](https://docs.x.ai/build/overview) 的独立 Paseo Provider 插件，在不改动 Paseo 本体的前提下，把 Grok Build 原生的 `_x.ai/*` ACP 扩展能力完整接入 Paseo。Paseo 内置的 **Grok** 预设只通过通用 ACP 连接 `grok agent stdio`，而 `paseo-grok-build` 专门补齐了计划审阅、原生交互提问、MCP elicitation、原生回退与 `/grok-fork`、按模型思考深度、`/context` 与累计美元费用、重试进度、Shell 工具详情、CLI 更新管理及可选的按会话 **Fast** 加速开关。[最新稳定版（`0.2.1`）](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.1)声明最低支持 Paseo **≥ 0.18.1**，`0.2.0` 的运行时集成验收基线为 Paseo **0.18.1** 与官方 Grok Build **1.0.100**。
 
 <!-- readme:positioning -->
 <a name="产品定位"></a>
 
 ## 定位与职责
 
-在 Paseo 中选择 **Grok Build**（`grok-build`）即可直接拉起 daemon 主机上已安装的 `grok` 可执行文件。该 Provider 仅对新建会话生效，不会影响其他内置或第三方 Provider。
+在 Paseo 中选择 **Grok Build**（`grok-build`）即可通过 `paseo-grok-build` 启动 `grok agent stdio`。它与 Paseo 内置的 **Grok** 目录预设（`grok`）互不冲突，仅对新建会话生效。
 
-账号认证、模型配置、API 端点、工具执行、重试和原生会话历史均由官方 Grok Build CLI 负责。`paseo-grok-build` 负责把 Paseo 的会话控制、权限确认、计划审阅、原生提问、MCP elicitation、回退/分叉、上下文与费用统计，以及可选的按会话 **Fast** 加速开关桥接到 `grok agent stdio`。本项目由社区维护，不内置也不自动分发 Grok 二进制文件。
+官方 Grok Build CLI 仍然是执行器，负责账号认证、模型配置、API 端点、工具执行、重试和原生会话历史。`paseo-grok-build` 位于 Paseo 与 `grok agent stdio` 之间，把 Grok 官方的 `_x.ai/*` 扩展协议与 CLI 专属数据结构桥接到 Paseo 原生界面。本项目由社区维护，不内置也不分发 Grok 二进制文件。
 
 ![Paseo 中 Grok Build 输入栏界面：展示模型、思考深度、Agent 模式、已开启的 Fast 闪电开关与上下文窗口浮窗](./docs/images/paseo-grok-build-composer.png)
 
 <!-- readme:value -->
 ## 为什么用 paseo-grok-build
 
-在保留官方 Grok Build 原生 ACP 引擎和本机现有 CLI 配置的前提下，直接通过 Paseo 的多工作区界面、权限弹窗、计划审阅和上下文面板使用 Grok Build。
+Paseo `0.18.1` 的 ACP 目录里虽然自带了 **Grok** 预设（`id: "grok"`，`command: ["grok", "agent", "stdio"]`），但它只是走 Paseo 的通用 ACP 客户端，并没有针对 Grok Build 的专属适配层。由于官方 Grok Build 的大量核心编程 Agent 能力是通过 Grok 专属的 `_x.ai/*` ACP 扩展、定制化的工具/错误格式以及按模型思考选项暴露出来的，直接走通用 ACP 会缺失或降级这些官方能力。
 
-日常使用中的主要特性：
+`paseo-grok-build` 正是为补齐这些官方能力而单独开发的插件，同时完全保留本机官方 `grok` 二进制和你已有的 CLI 配置。
 
-- 直接驱动官方 `grok agent stdio`，复用本机 Grok CLI 已配置好的账号、API Key 和上游端点（包含 Grok 本身支持的自定义或第三方 API 路由）。
-- 完整桥接原生 ACP 能力：权限确认、计划审阅、原生提问、MCP elicitation、Shell 工具输出详情、项目规则、重试提示，以及 ACP 初始化失败前的真实 `stderr` 报错。
-- 支持原生回退（Rewind）与 `/grok-fork` 命令，基于现有会话继承原生历史和回退点创建新分叉会话。
-- 在聊天中按独立轮次展示原生 `/context` 统计，在 Paseo 上下文面板中展示原生窗口占用与累计 USD 费用，并支持可选的按会话 **Fast** 闪电开关（见[会话加速](#session-speed)）。
+日常使用中的核心亮点：
 
-### 能力总览与边界
+- 原生桥接 Grok 官方 `_x.ai/*` 交互流：**计划审阅**（批准 / 带反馈拒绝 / 放弃）、**原生提问卡片**、**MCP 表单与 URL elicitation**，以及带冲突预检的**原生回退**（会话 / 文件 / 全部）和 **`/grok-fork`** 分叉。
+- 开启**按模型思考深度探测**（`perModelThinkingOptions`），保持已确认的 **Agent / Plan / Ask** 模式，并透出 Grok 返回的真实参数拒绝原因，而不再只显示笼统的 `Invalid params`。
+- 读取原生 `_x.ai/session/info` 与 `_x.ai/session/update`，展示**真实上下文窗口**、**累计美元费用**、独立轮次的 **`/context`** 明细、实时**重试/限流**时间线以及结构化的 **Shell 退出码与截断详情**。
+- 在 Paseo **Provider settings** 中集成 `grok --version` 与 `grok update`，在 ACP 初始化失败前透出脱敏后的真实 `stderr`，并提供可选的按会话 **Fast** 闪电加速开关（见[会话加速](#session-speed)）。
 
-| 能力项 | 官方 Grok Build TUI（`grok`） | Paseo + `paseo-grok-build` |
+### 能力对比
+
+#### 能力表基线
+
+- **Paseo 内置 Grok：** [Paseo `0.18.1`](https://github.com/getpaseo/paseo/releases/tag/v0.18.1) 内置 ACP 目录预设 `grok`（通过 Paseo 通用 ACP 客户端运行 `grok agent stdio`）。
+- **Grok Build（`paseo-grok-build`）：** 同版本 Paseo `0.18.1` + [`paseo-grok-build` `0.2.1`](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.1) + 官方 Grok Build CLI `1.0.100`。
+
+下表基于双方已发布代码、插件契约与关联测试整理，直接对比两者在 Paseo 中对**同一套官方 Grok Build CLI（`grok agent stdio`）能力**的适配差异。
+
+| Grok 官方能力 | Paseo 内置 Grok（通用 ACP） | Grok Build（`paseo-grok-build`） |
 | --- | --- | --- |
-| 执行器与凭据 | 使用本机 `grok` 二进制、账号、API Key 与已配置端点。 | 调用同一主机上的 `grok agent stdio`；插件不打包 `grok`，也不保存凭据。 |
-| 模型、思考深度与模式 | 原生模型目录、按模型思考深度与 Agent/Plan 模式。 | 支持按模型思考选项（`perModelThinkingOptions`）、官方 Grok 图标，并保持已确认的 **Agent** / **Plan** 模式。 |
-| 权限、计划与提问 | 在终端 TUI 中交互确认。 | 桥接到 Paseo 原生权限弹窗、计划审阅卡片、原生提问弹窗与 MCP elicitation。 |
-| 回退与分叉 | CLI 会话内的原生回退点。 | 原生回退，并提供 `/grok-fork` 斜杠命令以继承历史与回退点创建新会话。 |
-| 上下文与费用显示 | TUI 上下文指示与 `/context` 命令。 | 上下文面板展示原生窗口占用与累计美元费用（Web 界面保留两位小数）；`/context` 在独立轮次展示原生计数。 |
-| 会话加速（`Fast`） | 通过 CLI / API 端点配置。 | 通过可选 Linux 本地回环 Responses 适配器提供按会话 **Fast** 闪电开关；默认关闭，切换模型与恢复会话均保留设置。 |
-| 会话命令与排队 | 原生斜杠命令及 TUI 专属快捷命令（`/btw`、`/copy`、`/import-claude`、`/share`）。 | 输入栏暴露 Grok ACP 会话命令（`compact`、`context`、`deep-research`、`workflow`、`goal`、`loop` 等），并遵循 Paseo 的 **Default send**（Interrupt / Steer / Queue）。TUI 专属命令需在 Paseo 终端内使用官方 TUI。 |
-| CLI 版本与更新 | 手动执行 `grok --version` 与 `grok update`。 | 接入 Paseo **Provider settings**，支持查看版本、检查更新并调用 CLI 自带更新器。 |
+| Provider 架构与共存 | 内置 ACP 目录预设（`grok`），走通用 ACP 客户端；`packages/server/src/server/agent/providers/` 中无 Grok 专属适配器或 `_x.ai/*` 桥接。 | 独立可选插件（`grok-build`），内置 ACP 启动桥接与 9 个 Grok 专属转换器；与内置 `grok` 并存，无需改动 Paseo 本体。 |
+| 按模型思考深度（`reasoning_effort`） | 通用 ACP 未开启 `perModelThinkingOptions`；Grok 只汇报当前选中模型的思考等级，不会按模型分别发现思考菜单。 | 开启 `acpOptions.perModelThinkingOptions: true`，每个模型展示自身原生思考等级（Grok 4.6/4.7 保留原生思考菜单；Composer 2.5 无思考菜单）。 |
+| 计划模式与计划审阅（`_x.ai/exit_plan_mode`） | 通用 ACP 不处理 Grok 的 `_x.ai/exit_plan_mode` 扩展请求，仅依赖通用 ACP 模式通知。 | 将 `_x.ai/exit_plan_mode` 桥接为 Paseo 原生计划审阅流（批准 / 带反馈拒绝 / 放弃），提供 **Agent / Plan / Ask** 模式，并在 CLI 未二次广播通知时仍保持已确认模式。 |
+| 原生交互式提问（`_x.ai/ask_user_question`） | 通用 ACP 不处理 `_x.ai/ask_user_question` 厂商请求。 | 将 `_x.ai/ask_user_question` 桥接为 Paseo 原生提问卡片（单选、多选、自由文本输入与取消/跳过），按会话隔离。 |
+| MCP Elicitation（`_x.ai/mcp/elicit`） | 通用 ACP 未桥接 Grok 的 `_x.ai/mcp/elicit` 与 `_x.ai/mcp/elicit_complete`。 | 完整桥接 **表单**（string / number / integer / boolean / enum / multi-enum 校验）与 **URL** 两种 MCP elicitation 流程到 Paseo 弹窗。 |
+| 原生回退与分叉（`_x.ai/rewind/*`、`_x.ai/session/fork`） | 通用 ACP 未接入 Grok 的 `_x.ai/rewind/points`、`_x.ai/rewind/execute` 与 `_x.ai/session/fork`。 | 完整接入原生回退（仅会话、仅文件、全部）及文件冲突预检与显式覆盖确认，并提供 `/grok-fork` 斜杠命令继承原生历史与回退点分叉。 |
+| 上下文窗口、美元费用与 `/context`（`_x.ai/session/info`） | 通用 ACP 不查询 `_x.ai/session/info`，也未解码 Grok 原生 USD ticks 费用。 | 查询 `_x.ai/session/info` 并跟踪 `_x.ai/session/update`，展示原生上下文窗口、累计美元费用（Web 界面保留两位小数）、每轮 token/缓存统计、有效 agent 提示及独立轮次的 `/context` 输出。 |
+| 重试与限流可见性（`_x.ai/session_notification`） | 通用 ACP 忽略 Grok 厂商重试状态通知。 | 将重试过程映射为实时时间线条目，展示重试次数、原因、限流耗尽或恢复状态，不中断上下文。 |
+| Shell 工具输出详情（`Bash` 输出结构） | 通用 ACP 仅展示通用工具卡片，不解析 Grok 的 `Bash` 输出字段。 | 解析 Grok `Bash` 输出为结构化 Shell 详情：命令、输出内容、退出码（含无输出的非零退出）、超时/信号原因及截断后的完整输出文件路径。 |
+| 模型与思考参数报错透出 | 模型或思考选项被拒绝时，通用 ACP 会丢弃 `error.data` 字段，仅显示 `"Invalid params"`。 | 保留并完整透出 `error.data` 中 Grok 返回的真实拒绝原因。 |
+| 工作区系统规则（`metadata.rules`） | 通用 ACP 不会将 Paseo 的按 Agent `systemPrompt` 映射到 Grok 会话打开时的 `metadata.rules`。 | 新建会话时将 Paseo 的 `systemPrompt` 作为原生 `metadata.rules` 传入（恢复会话不重复发送）。 |
+| 按会话加速开关（`Fast` 闪电按钮） | Paseo 通用 ACP 预设不支持。 | 提供可选的按会话 **Fast** 闪电开关（配合 Linux 本地回环 Responses 适配器）；默认关闭，切换模型与恢复会话均保留设置，支持安全回滚。 |
+| CLI 版本检查、更新与启动诊断 | 目录预设仅有静态安装链接和启动命令；Provider 设置中无 `grok update` 流程。 | 实现 Paseo `ProviderInstallation` 契约，在 **Provider settings** 中支持 `grok --version`、`grok update --check` 与 `grok update`，并在 ACP 初始化前失败时透出脱敏后的真实 `stderr`。 |
+| 共同 CLI / ACP 边界 | 官方 TUI 专属快捷命令（`/btw`、`/copy`、`/import-claude`、`/share`）不是 ACP 输入栏命令；Grok `1.0.97` 不支持 `additionalDirectories`。 | 受同一套官方 CLI / ACP 边界约束——需要使用 TUI 专属命令时，在 Paseo 终端内启动官方 `grok` TUI 即可。 |
+
+依据来源：[Paseo ACP Provider 目录（`grok` 预设）](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/app/src/data/acp-provider-catalog.ts#L236-L244)、[Paseo 通用 ACP 客户端](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/server/src/server/agent/providers/generic-acp-agent.ts)、[Paseo ACP 插件 SDK（`perModelThinkingOptions`）](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/plugin/src/server/acp-internal/connection.ts#L877)、[Paseo Provider 插件文档](https://github.com/getpaseo/paseo/blob/v0.18.1/public-docs/plugins/providers.md)，以及 `paseo-grok-build` `0.2.1` 各模块源码（[`provider.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/provider.ts)、[`acp-launch-bridge.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/acp-launch-bridge.ts)、[`plan-bridge.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/plan-bridge.ts)、[`questions.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/questions.ts)、[`mcp.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/mcp.ts)、[`rewind.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/rewind.ts)、[`usage.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/usage.ts)、[`retry.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/retry.ts)、[`tool-detail.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/tool-detail.ts)、[`config-errors.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/config-errors.ts)、[`session-speed.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/session-speed.ts) 与 [`installation.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/installation.ts)）。
 
 <!-- readme:architecture -->
 ## 架构
@@ -60,7 +77,7 @@ Paseo → ACP / NDJSON → paseo-grok-build (launch bridge) → grok agent stdio
 grok agent stdio → local loopback Responses adapter (per-session tier) → configured upstream
 ```
 
-每次 Paseo 连接通过轻量级启动桥接（`server/acp-launch-bridge.ts`）拉起 `grok agent stdio`，并挂载重试、规则、用量/费用、回退、计划审阅、原生提问、MCP elicitation、工具详情、会话加速与配置错误等 ACP 转换器。插件本体和可选回环适配器均不持久化任何凭据。
+每次 Paseo 连接通过轻量级启动桥接（`server/acp-launch-bridge.ts`）拉起 `grok agent stdio`，拦截 Grok 的 `_x.ai/*` 厂商请求，并挂载重试、规则、用量/费用、回退、计划审阅、原生提问、MCP elicitation、工具详情、会话加速与配置错误等 ACP 转换器。插件本体和可选回环适配器均不持久化任何凭据。
 
 <!-- readme:requirements -->
 ## 运行要求
@@ -169,8 +186,8 @@ python3 scripts/start-speed-preview.py --web-dist WEB_DIST --receipt RECEIPT
 
 ### 已知限制（如实说明）
 
-- **按需启用 Provider：** 仅作用于新建的 `grok-build` 会话，不改动其他 Provider。
-- **不内置 CLI 与凭据：** 所有推理请求均使用主机 Grok CLI 自身配置（账号、API Key 与端点）。
+- **按需启用 Provider：** 仅作用于新建的 `grok-build` 会话，不改动 Paseo 内置 `grok` 预设或其他 Provider。
+- **不内置 CLI 与凭据：** 所有推理请求均使用主机 Grok CLI 自身配置（账号、API Key 与端点，包含 Grok 本身支持的自定义或第三方 API 路由）。
 - **不是完整 Grok TUI：** 官方 TUI 专属命令（`/btw`、`/copy`、`/import-claude`、`/share` 等）不是 Paseo 输入栏命令；例如 `/btw` 只会作为普通聊天文本发送，不会弹出侧栏。需要使用这些命令时，请在 Paseo 终端中启动官方 `grok` TUI。
 - **附加会话目录：** Grok `1.0.97` 不支持 `additionalDirectories`，在该版本上创建会话时附加第二目录会失败。
 - **`PATH` 中缺少 `grok`：** Paseo 会报告 Provider 不可用（`Provider not available`），更详细的 `grok not found` 信息位于 Provider 诊断输出中。

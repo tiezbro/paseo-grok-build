@@ -9,43 +9,60 @@
 
 [English](./README.md) | [中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
-`paseo-grok-build` is an independent Paseo provider plugin for the official [Grok Build CLI](https://docs.x.ai/build/overview). Grok Build stays the executor; this plugin connects Paseo to `grok agent stdio` over native ACP on the daemon host with no changes to Paseo itself. The [latest stable release (`0.2.1`)](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.1) declares Paseo **≥ 0.18.1**, with runtime integration evidence from `0.2.0` on Paseo **0.18.1** and official Grok Build **1.0.100**.
+`paseo-grok-build` is an independent Paseo provider plugin that brings the official [Grok Build CLI](https://docs.x.ai/build/overview)'s native `_x.ai/*` ACP capabilities into Paseo with no changes to Paseo itself. While Paseo's built-in **Grok** preset connects `grok agent stdio` through generic ACP, `paseo-grok-build` adds dedicated Grok Build adapters for plan review, interactive questions, MCP elicitation, native rewind and `/grok-fork`, per-model thinking options, `/context` and cumulative USD cost reporting, retry visibility, shell tool details, CLI update controls, and an optional per-session **Fast** toggle. The [latest stable release (`0.2.1`)](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.1) declares Paseo **≥ 0.18.1**, with runtime integration evidence from `0.2.0` on Paseo **0.18.1** and official Grok Build **1.0.100**.
 
 <!-- readme:positioning -->
 <a name="purpose"></a>
 
 ## How it fits into Paseo
 
-Select **Grok Build** (`grok-build`) in Paseo to start a session backed by the `grok` executable already installed on your daemon host. It is an opt-in provider for new sessions and does not alter other providers.
+Select **Grok Build** (`grok-build`) in Paseo to launch `grok agent stdio` through `paseo-grok-build`. It works alongside Paseo's built-in **Grok** catalog entry (`grok`) without conflict and is strictly opt-in for new sessions.
 
-The official Grok Build CLI owns authentication, model configuration, API endpoints, tools, retries, and native session history. `paseo-grok-build` bridges Paseo's session controls, permissions, plan reviews, native questions, MCP elicitation, rewind/fork, context metrics, and optional per-session Fast toggle to `grok agent stdio`. This package is community-maintained and does not bundle or update the Grok binary.
+The official Grok Build CLI remains the executor and owns authentication, model configuration, API endpoints, tools, retries, and native session history. `paseo-grok-build` sits between Paseo and `grok agent stdio` to bridge Grok's official `_x.ai/*` protocol extensions and CLI-specific payloads into Paseo's native UI. This project is community-maintained and does not bundle or ship the Grok binary.
 
 ![Grok Build composer in Paseo showing model, thinking level, Agent mode, active Fast toggle, and context window popover](./docs/images/paseo-grok-build-composer.png)
 
 <!-- readme:value -->
 ## Why use paseo-grok-build?
 
-Use Grok Build directly inside Paseo's multi-workspace UI, permission dialogs, plan review flow, and context panel while keeping Grok's native ACP engine and your existing CLI setup untouched.
+Paseo `0.18.1` includes a built-in **Grok** preset (`id: "grok"`, `command: ["grok", "agent", "stdio"]`) in its ACP provider catalog, but it runs through Paseo's generic ACP client with no dedicated Grok Build adapter. Because official Grok Build exposes many of its core coding-agent features through Grok-specific `_x.ai/*` ACP extensions, custom tool/error shapes, and per-model thinking discovery, generic ACP leaves those official capabilities unbridged or degraded.
+
+`paseo-grok-build` is built specifically to close that gap while keeping the official `grok` binary and your existing CLI setup untouched.
 
 What stands out in daily use:
 
-- Runs the official `grok agent stdio` ACP server directly with your existing Grok CLI account, API keys, and endpoints—including custom or third-party routes where Grok supports them.
-- Bridges native ACP features end to end: permissions, plan review, native questions, MCP elicitation, shell tool output details, workspace rules, retries, and real stderr reporting if startup fails before ACP initialization.
-- Supports native rewind and `/grok-fork` to branch from an existing session while inheriting Grok's native history and rewind points.
-- Surfaces native `/context` breakdowns in chat, shows the native context window and cumulative USD cost in Paseo's context panel, and supports an optional per-session **Fast** lightning toggle (see [Session speed](#session-speed)).
+- Bridges Grok's official `_x.ai/*` workflows natively into Paseo: **plan review** (Approve / Reject with feedback / Abandon), **interactive question cards**, **MCP form/URL elicitation**, and **native rewind** (`conversation` / `files` / `both` with conflict preview) plus **`/grok-fork`**.
+- Probes **per-model thinking levels** (`perModelThinkingOptions`), preserves confirmed **Agent / Plan / Ask** modes, and surfaces real Grok rejection reasons instead of generic `Invalid params` errors.
+- Reads native `_x.ai/session/info` and `_x.ai/session/update` telemetry to show the **real context window**, **cumulative USD cost**, clean turn-scoped **`/context`** breakdowns, live **retry/rate-limit** rows, and structured **shell exit/truncation** details.
+- Integrates `grok --version` and `grok update` into Paseo **Provider settings**, reports real redacted startup `stderr` before ACP initialize, and offers an optional per-session **Fast** lightning toggle (see [Session speed](#session-speed)).
 
-### Capability summary and boundaries
+### Capability comparison
 
-| Capability | Official Grok Build TUI (`grok`) | Paseo with `paseo-grok-build` |
+#### Comparison baseline
+
+- **Built-in Grok:** [Paseo `0.18.1`](https://github.com/getpaseo/paseo/releases/tag/v0.18.1) built-in ACP catalog entry `grok` (`command: ["grok", "agent", "stdio"]` through Paseo's generic ACP client).
+- **Grok Build (`paseo-grok-build`):** the same Paseo `0.18.1` + [`paseo-grok-build` `0.2.1`](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.1) + official Grok Build CLI `1.0.100`.
+
+The comparison below is based on the released code, plugin contracts, and linked tests for both sides; it compares how each adapts the same official Grok Build CLI (`grok agent stdio`) inside Paseo.
+
+| Official Grok capability | Paseo built-in Grok (generic ACP) | Grok Build (`paseo-grok-build`) |
 | --- | --- | --- |
-| Execution & credentials | Uses your local `grok` binary, account, API keys, and configured endpoints. | Runs the same host `grok` binary (`grok agent stdio`). Does not bundle `grok` or store credentials. |
-| Models, thinking & modes | Native model catalog, per-model thinking effort, and Agent/Plan modes. | Per-model thinking options (`perModelThinkingOptions`), official Grok icon, and confirmed **Agent** / **Plan** mode selection. |
-| Permissions, plans & questions | Interactive prompts in the terminal TUI. | Bridged to Paseo's native permission prompts, plan review cards, native question dialogs, and MCP elicitation flows. |
-| Rewind & fork | Native rewind points inside the CLI session. | Native rewind plus the `/grok-fork` slash command to spawn a forked session with inherited history and rewind points. |
-| Context & cost reporting | TUI context meter and `/context` command. | Context panel shows native window usage and cumulative USD cost (rounded to 2 decimal places in web UI); `/context` renders native counts on its own turn. |
-| Session speed (`Fast`) | Configured via CLI/API endpoints. | Optional **Fast** lightning switch per session via the Linux loopback Responses adapter; off by default and preserved across model switches and session restores. |
-| Composer commands & queue | Native slash commands plus TUI-only shortcuts (`/btw`, `/copy`, `/import-claude`, `/share`). | Exposes Grok ACP session commands (`compact`, `context`, `deep-research`, `workflow`, `goal`, `loop`, etc.) and respects Paseo's **Default send** (Interrupt / Steer / Queue). TUI-only commands are not composer commands; use a Paseo terminal when needed. |
-| CLI version & update | Managed manually with `grok --version` and `grok update`. | Exposed in Paseo **Provider settings** (inspect version, check updates, and run Grok's own updater). |
+| Provider architecture & coexistence | Built-in ACP catalog preset (`grok`) using Paseo's generic ACP client; no dedicated Grok adapter or `_x.ai/*` bridge in `packages/server/src/server/agent/providers/`. | Dedicated opt-in plugin (`grok-build`) with an ACP launch bridge and 9 Grok-specific transformers; coexists with built-in `grok` with no changes to Paseo core. |
+| Per-model thinking levels (`reasoning_effort`) | Generic ACP does not enable `perModelThinkingOptions`; Grok only advertises thinking levels for the currently active model, so per-model menus are not discovered across models. | Enables `acpOptions.perModelThinkingOptions: true` so each model exposes its own native thinking levels (Grok 4.6/4.7 keep their thinking menus; Composer 2.5 has no thinking menu). |
+| Plan mode & plan review (`_x.ai/exit_plan_mode`) | Generic ACP does not handle Grok's `_x.ai/exit_plan_mode` vendor RPC and relies on generic ACP mode updates. | Bridges `_x.ai/exit_plan_mode` into Paseo's native plan review flow (Approve / Reject with feedback / Abandon), exposes **Agent / Plan / Ask** modes, and preserves confirmed mode selection even when the CLI omits a second notification. |
+| Interactive user questions (`_x.ai/ask_user_question`) | Generic ACP does not handle `_x.ai/ask_user_question` vendor requests. | Bridges `_x.ai/ask_user_question` into Paseo's native question cards (single-select, multi-select, free-text, and cancel/skip), isolated per session. |
+| MCP elicitation (`_x.ai/mcp/elicit`) | Generic ACP does not bridge Grok's `_x.ai/mcp/elicit` or `_x.ai/mcp/elicit_complete` flows. | Bridges both **form** (typed schema fields: string, number, integer, boolean, enum, multi-enum) and **URL** MCP elicitation flows into Paseo prompts. |
+| Native rewind & fork (`_x.ai/rewind/*`, `_x.ai/session/fork`) | Generic ACP does not wire Grok's `_x.ai/rewind/points`, `_x.ai/rewind/execute`, or `_x.ai/session/fork`. | Wires native rewind (`conversation`, `files`, and `both`) with conflict preflight preview and explicit overwrite confirmation, plus the `/grok-fork` slash command to inherit Grok's native history and rewind points. |
+| Context window, USD cost & `/context` (`_x.ai/session/info`) | Generic ACP does not query `_x.ai/session/info` or decode Grok's native USD-tick session cost. | Queries `_x.ai/session/info` and tracks `_x.ai/session/update` to populate the native context meter, cumulative USD cost (rounded to 2 decimal places in web UI), per-turn token/cache metrics, effective agent profile notices, and turn-scoped `/context` readings in chat. |
+| Retry & rate-limit visibility (`_x.ai/session_notification`) | Generic ACP ignores Grok's vendor retry notifications. | Projects retry episodes into a live timeline row showing attempt count, reason, rate-limit exhaustion, or recovery without losing the turn context. |
+| Shell tool detail (`Bash` output shape) | Generic ACP renders generic tool cards without parsing Grok's `Bash` output payload. | Parses Grok's `Bash` output into structured shell details: command, output, exit code (including nonzero exits with no output), timeout/signal reasons, and full-output path when truncated. |
+| Model & thinking error reporting | Generic ACP drops Grok's ACP error `data` field when a model or thinking selection is rejected, leaving only `"Invalid params"`. | Preserves and surfaces Grok's real rejection reason from `error.data`. |
+| Workspace system rules (`metadata.rules`) | Generic ACP does not map Paseo's per-agent `systemPrompt` into Grok's session-open `metadata.rules`. | Forwards Paseo's `systemPrompt` as native `metadata.rules` when opening a new session (and avoids resending on resumed sessions). |
+| Per-session speed (`Fast` lightning button) | Not available in Paseo's generic ACP preset. | Provides an optional per-session **Fast** lightning toggle backed by the Linux loopback Responses adapter; off by default, preserved across model switches and session restores, with clean rollback. |
+| CLI version, updates & startup diagnostics | Catalog preset provides only a static install link and launch command; no `grok update` workflow in Provider settings. | Implements Paseo's `ProviderInstallation` contract (`grok --version`, `grok update --check`, `grok update`) in **Provider settings**, and surfaces real redacted `stderr` if `grok` exits before ACP initialize completes. |
+| Shared CLI / ACP boundaries | Official TUI-only shortcuts (`/btw`, `/copy`, `/import-claude`, `/share`) are not ACP composer commands; `additionalDirectories` fails on Grok `1.0.97`. | Same official CLI/ACP boundary—use a Paseo terminal with the official `grok` TUI when you need TUI-only commands. |
+
+Sources: [Paseo ACP provider catalog (`grok` entry)](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/app/src/data/acp-provider-catalog.ts#L236-L244), [Paseo generic ACP client](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/server/src/server/agent/providers/generic-acp-agent.ts), [Paseo ACP plugin SDK (`perModelThinkingOptions`)](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/plugin/src/server/acp-internal/connection.ts#L877), [Paseo provider plugin docs](https://github.com/getpaseo/paseo/blob/v0.18.1/public-docs/plugins/providers.md), and `paseo-grok-build` `0.2.1` modules ([`provider.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/provider.ts), [`acp-launch-bridge.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/acp-launch-bridge.ts), [`plan-bridge.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/plan-bridge.ts), [`questions.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/questions.ts), [`mcp.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/mcp.ts), [`rewind.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/rewind.ts), [`usage.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/usage.ts), [`retry.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/retry.ts), [`tool-detail.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/tool-detail.ts), [`config-errors.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/config-errors.ts), [`session-speed.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/session-speed.ts), and [`installation.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/installation.ts)).
 
 <!-- readme:architecture -->
 ## Architecture
@@ -60,7 +77,7 @@ When the optional Linux loopback **Fast** adapter is enabled, Responses traffic 
 grok agent stdio → local loopback Responses adapter (per-session tier) → configured upstream
 ```
 
-Each Paseo connection launches `grok agent stdio` through a lightweight launch bridge (`server/acp-launch-bridge.ts`) that wires ACP transformers for retries, rules, usage/cost, rewind, plan review, native questions, MCP elicitation, shell tool detail, session speed, and config errors. No credentials are stored by the plugin or by the optional loopback adapter.
+Each Paseo connection launches `grok agent stdio` through a lightweight launch bridge (`server/acp-launch-bridge.ts`) that intercepts Grok's `_x.ai/*` vendor requests and wires ACP transformers for retries, rules, usage/cost, rewind, plan review, native questions, MCP elicitation, shell tool detail, session speed, and config errors. No credentials are stored by the plugin or by the optional loopback adapter.
 
 <!-- readme:requirements -->
 ## Requirements
@@ -169,8 +186,8 @@ Before retiring the adapter or switching back to a prior plugin build:
 
 ### Known limits (accurate)
 
-- **Opt-in provider:** Applies only to new `grok-build` sessions; does not modify other providers.
-- **No bundled CLI or credentials:** Inference always uses the host Grok CLI's own configuration (account, API keys, and endpoints).
+- **Opt-in provider:** Applies only to new `grok-build` sessions; does not modify Paseo's built-in `grok` preset or other providers.
+- **No bundled CLI or credentials:** Inference always uses the host Grok CLI's own configuration (account, API keys, and endpoints—including custom or third-party routes where Grok supports them).
 - **Not the full Grok TUI:** TUI-only commands (`/btw`, `/copy`, `/import-claude`, `/share`, etc.) are not composer session commands in Paseo; for example, `/btw` is sent as ordinary chat text rather than opening a side panel. Open a Paseo terminal with the official `grok` TUI when you need those commands.
 - **Additional session directories:** `additionalDirectories` is not supported on Grok `1.0.97`; adding a second directory at session creation fails on that CLI version.
 - **Missing `grok` on `PATH`:** Paseo reports provider unavailability (`Provider not available`), with detailed `grok not found` output in provider diagnostics.
