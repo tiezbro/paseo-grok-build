@@ -70,15 +70,33 @@ test("rollback clears the synthetic key while preserving another ACP option and 
   );
   const t = createSessionSpeedTransformer();
   const session = { sessionId: "example" };
-  const extra = { type: "toggle", id: "other", value: true };
+  const extra = {
+    type: "select",
+    id: "other",
+    label: "Other",
+    value: "one",
+    options: [{ label: "One", value: "one" }],
+  };
   const synthetic = {
     type: "toggle",
     id: "fast",
+    label: "Fast",
     description: "Request priority processing for this session",
     value: true,
   };
   const state = { settings: [extra, synthetic] };
-  assert.equal(t.config(state, session), state);
+  const published = t.config(state, session);
+  assert.deepEqual(published.controls, [
+    { type: "select", key: "other", label: "Other", choices: extra.options },
+    {
+      type: "toggle",
+      key: "fast",
+      label: "Fast",
+      description: synthetic.description,
+      icon: "zap",
+    },
+  ]);
+  assert.deepEqual(published.providerOptions, { other: "one", fast: true });
   const applied = [];
   const reset = { target: "setting", id: "fast", value: null };
   assert.equal(

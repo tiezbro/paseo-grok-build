@@ -8,7 +8,8 @@ export function createSessionSpeedTransformer(): AcpTransformer {
   const retiring = new Set<string>();
   return {
     config(state, { sessionId }) {
-      const fast = state.settings?.find(
+      const settings = state.settings ?? [];
+      const fast = settings.find(
         (s) =>
           s.id === "fast" &&
           s.type === "toggle" &&
@@ -20,8 +21,25 @@ export function createSessionSpeedTransformer(): AcpTransformer {
         return state;
       }
       ours.add(sessionId);
-      if (!retiring.has(sessionId) || fast.value !== false) return state;
-      return { ...state, settings: state.settings?.filter((s) => s !== fast) };
+      if (retiring.has(sessionId) && fast.value === false) {
+        return { ...state, settings: settings.filter((s) => s !== fast) };
+      }
+      // Paseo reads the entire option snapshot from controls/providerOptions once
+      // either is present. Include sibling ACP settings so they remain usable.
+      return {
+        ...state,
+        controls: settings.map((setting) => {
+          const base = {
+            key: setting.id,
+            label: setting.label,
+            ...(setting.description && { description: setting.description }),
+          };
+          return setting.type === "select"
+            ? { ...base, type: "select", choices: setting.options }
+            : { ...base, type: "toggle", ...(setting === fast && { icon: "zap" }) };
+        }),
+        providerOptions: Object.fromEntries(settings.map((s) => [s.id, s.value])),
+      };
     },
     async configure(change, context) {
       if (

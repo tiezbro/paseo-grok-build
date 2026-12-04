@@ -119,6 +119,21 @@ export function createGrokBuildProvider(): ProviderRegistration {
         const wrapped = plan.wrap(withMcp);
         return {
           ...wrapped,
+          send(input) {
+            // ACP in SDK 0.18.1 reads changes.settings. For a plugin publishing
+            // controls the host sends live edits in providerOptions alone.
+            if (
+              input.type === "session.configure" &&
+              input.changes.providerOptions &&
+              !input.changes.settings
+            ) {
+              return wrapped.send({
+                ...input,
+                changes: { ...input.changes, settings: input.changes.providerOptions },
+              });
+            }
+            return wrapped.send(input);
+          },
           async close() {
             try {
               await wrapped.close();

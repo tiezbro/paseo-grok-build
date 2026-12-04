@@ -9,7 +9,7 @@ Independent Paseo plugin for the official [Grok Build CLI](https://docs.x.ai/bui
 
 ## Session speed
 
-With the optional Linux loopback adapter, **Fast** requests priority processing for one Grok Build session. A new session starts at normal speed. The installed Grok CLI sends its Responses request to the adapter, which uses the native conversation ID to select the tier. Grok 4.6 and 4.7 keep their native thinking menu. Composer 2.5 has no thinking menu.
+With the optional Linux loopback adapter, the **Fast** lightning button requests priority processing for one Grok Build session. A new session starts at normal speed. The installed Grok CLI sends its Responses request to the adapter, which uses the native conversation ID to select the tier. Grok 4.6 and 4.7 keep their native thinking menu. Composer 2.5 has no thinking menu.
 
 To run a side-by-side web preview from a checkout, pass the built web directory and a private receipt file to `python3 scripts/start-speed-preview.py --web-dist WEB_DIST --receipt RECEIPT`. The three configured models must use a common Responses base URL. Each completed request records the inbound and forwarded tiers, conversation ID, reasoning effort, HTTP request ID when available, and an SSE response ID or stream digest. Stop the preview with Ctrl-C.
 

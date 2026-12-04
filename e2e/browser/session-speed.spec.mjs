@@ -43,6 +43,10 @@ test("the Fast control changes the next native turn for only its own session", a
       return row(tag);
     };
     await open("Speed A");
+    const fast = page.getByTestId("agent-feature-fast").filter({ visible: true }).first();
+    const bolt = fast.locator("svg");
+    await fast.screenshot({ path: testInfo.outputPath("fast-off.png") });
+    await expect(bolt).toHaveClass(/\blucide-zap\b/);
     const thinking = page
       .getByRole("button", { name: /Select thinking option/i })
       .filter({ visible: true });
@@ -52,17 +56,15 @@ test("the Fast control changes the next native turn for only its own session", a
       .filter({ visible: true })
       .first()
       .click();
-    await page
-      .getByTestId("agent-feature-fast")
-      .filter({ visible: true })
-      .first()
-      .click();
+    await fast.click();
     expect(await send("SPEEDTEST_A1")).toMatchObject({
       model: "grok-4.7",
       effort: "xhigh",
       tier: "priority",
       session: row("SPEEDTEST_A0").session,
     });
+    await expect(bolt).toHaveClass(/\blucide-zap\b/);
+    await fast.screenshot({ path: testInfo.outputPath("fast-on.png") });
     await page.screenshot({ path: testInfo.outputPath("session-fast.png") });
     await open("Speed B");
     expect((await send("SPEEDTEST_B1")).tier).toBeUndefined();
@@ -84,11 +86,7 @@ test("the Fast control changes the next native turn for only its own session", a
       session: row("SPEEDTEST_A0").session,
     });
     expect(composer.effort).toBeUndefined();
-    await page
-      .getByTestId("agent-feature-fast")
-      .filter({ visible: true })
-      .first()
-      .click();
+    await fast.click();
     expect((await send("SPEEDTEST_A2")).tier).toBeUndefined();
     await writeFile(
       testInfo.outputPath("receiver.json"),
