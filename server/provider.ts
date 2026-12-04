@@ -5,6 +5,7 @@ import type { AcpTransformer } from "@getpaseo/plugin/server/acp";
 import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
 
 import { createAcpLaunchBridge } from "./acp-launch-bridge.ts";
+import { createSessionSpeedTransformer } from "./session-speed.ts";
 import { createConfigErrorTransformer } from "./config-errors.ts";
 import { createGrokBuildInstallation } from "./installation.ts";
 import { attachMcpBridge, MCP_METHODS } from "./mcp.ts";
@@ -54,6 +55,7 @@ export function createRulesTransformer(): AcpTransformer {
 export function createGrokBuildProvider(): ProviderRegistration {
   return {
     ...providerOptions,
+    icon: "server/grok.svg",
     command: COMMAND,
     launchWrap: true,
     catalogRefresh: "on_demand",
@@ -97,6 +99,7 @@ export function createGrokBuildProvider(): ProviderRegistration {
             plan.transformer,
             mcp.transformer,
             createToolDetailTransformer(),
+            createSessionSpeedTransformer(),
             createConfigErrorTransformer(),
           ],
         });
@@ -116,6 +119,21 @@ export function createGrokBuildProvider(): ProviderRegistration {
         const wrapped = plan.wrap(withMcp);
         return {
           ...wrapped,
+          send(input) {
+            // ACP in SDK 0.18.1 reads changes.settings. For a plugin publishing
+            // controls the host sends live edits in providerOptions alone.
+            if (
+              input.type === "session.configure" &&
+              input.changes.providerOptions &&
+              !input.changes.settings
+            ) {
+              return wrapped.send({
+                ...input,
+                changes: { ...input.changes, settings: input.changes.providerOptions },
+              });
+            }
+            return wrapped.send(input);
+          },
           async close() {
             try {
               await wrapped.close();

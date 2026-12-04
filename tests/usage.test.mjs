@@ -60,6 +60,23 @@ test("session metrics include a reported cost but not an unreported one", () => 
   assert.equal(sessionMetrics({ inputTokens: 1, outputTokens: 1 }).some((m) => m.label === "Cost"), false);
 });
 
+test("session cost uses native USD ticks and distinguishes zero from absent", () => {
+  const cases = [
+    [{ costUsdTicks: 1_250_000_000 }, "$0.125"],
+    [{ costUsdTicks: 0 }, "$0.00"],
+    [{ costUsd: 0, costUsdTicks: 1_250_000_000 }, "$0.00"],
+    [{ totalCostUsd: 2, costUsdTicks: 1_250_000_000 }, "$2.00"],
+    [{ costUsdTicks: 1 }, "<$0.001"],
+    [{ costUsdTicks: -1 }, undefined],
+    [{}, undefined],
+  ];
+  for (const [fields, expected] of cases) {
+    const usage = parseSessionUsage(JSON.stringify({ session: { inputTokens: 26, ...fields } }));
+    const cost = sessionMetrics(usage).find((metric) => metric.label === "Cost");
+    assert.equal(cost?.value, expected, JSON.stringify(fields));
+  }
+});
+
 test("session usage parsing reads the official grok usage shape", () => {
   const parsed = parseSessionUsage(
     JSON.stringify({
@@ -148,6 +165,31 @@ function trackerWith(request, runUsage = async () => "") {
 async function settle() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
+
+test("the context panel receives the session cost without losing the window or inventing a price", async () => {
+  let fields = { costUsdTicks: 1_250_000_000 };
+  let context = { used: 53, total: 500000 };
+  const tracker = trackerWith(async () => ({ context }), async () => JSON.stringify({ session: { inputTokens: 12, ...fields } }));
+  const readings = [];
+  tracker.subscribe((update) => { if (update.type === "usage") readings.push(update.usage); });
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+  tracker.refreshSessionSummary("s1");
+  await settle();
+  assert.deepEqual(readings.at(-1), { contextWindowUsedTokens: 53, contextWindowMaxTokens: 500000, totalCostUsd: 0.125 });
+  context = {};
+  tracker.refreshContext("s1");
+  await settle();
+  assert.deepEqual(readings.at(-1), { totalCostUsd: 0.125 });
+  fields = { costUsdTicks: 0 };
+  tracker.refreshSessionSummary("s1");
+  await settle();
+  assert.deepEqual(readings.at(-1), { totalCostUsd: 0 });
+  fields = {};
+  tracker.refreshSessionSummary("s1");
+  await settle();
+  assert.deepEqual(readings.at(-1), {});
+});
 
 test("context waits for the session to open and reports the official reading", async () => {
   const tracker = trackerWith(async () => ({ result: { context: { used: 1332, total: 8192 } } }));

@@ -87,6 +87,7 @@ export function attachPlanBridge(bridge: AcpLaunchBridge): PlanBridge {
   const plans = new Map<string, PlanPermission>();
   const planByVendor = new Map<string, PlanPermission>();
   const modeByNative = new Map<string, string>();
+  const modeBeforeBinding = new Map<string, string>();
   const nativeByBoundary = new Map<string, string>();
   const boundaryByNative = new Map<string, string>();
   const lastConfigs = new Map<string, ProviderConfigState>();
@@ -100,6 +101,11 @@ export function attachPlanBridge(bridge: AcpLaunchBridge): PlanBridge {
   const bind = (boundarySessionId: string, nativeSessionId: string): void => {
     nativeByBoundary.set(boundarySessionId, nativeSessionId);
     boundaryByNative.set(nativeSessionId, boundarySessionId);
+    const confirmedMode = modeBeforeBinding.get(boundarySessionId);
+    if (confirmedMode && !modeByNative.has(nativeSessionId)) {
+      modeByNative.set(nativeSessionId, confirmedMode);
+    }
+    modeBeforeBinding.delete(boundarySessionId);
   };
 
   const modeFor = (boundarySessionId: string): string | undefined => {
@@ -115,7 +121,11 @@ export function attachPlanBridge(bridge: AcpLaunchBridge): PlanBridge {
     }
     if (event.type === "session.closed") {
       const nativeSessionId = nativeByBoundary.get(event.sessionId);
-      if (nativeSessionId) boundaryByNative.delete(nativeSessionId);
+      if (nativeSessionId) {
+        boundaryByNative.delete(nativeSessionId);
+        modeByNative.delete(nativeSessionId);
+      }
+      modeBeforeBinding.delete(event.sessionId);
       nativeByBoundary.delete(event.sessionId);
       lastConfigs.delete(event.sessionId);
       return event;
@@ -300,6 +310,11 @@ export function attachPlanBridge(bridge: AcpLaunchBridge): PlanBridge {
         const data = isJsonObject(error) && typeof error.data === "string" ? error.data : undefined;
         throw new Error(data ?? (error instanceof Error ? error.message : String(error)));
       }
+      // Grok can acknowledge an unchanged mode without sending current_mode_update.
+      // Initial configuration runs before session.opened binds the native ID.
+      const nativeId = nativeByBoundary.get(context.sessionId);
+      if (nativeId) modeByNative.set(nativeId, change.value);
+      else modeBeforeBinding.set(context.sessionId, change.value);
       return "handled";
     },
   };
@@ -332,6 +347,7 @@ export function attachPlanBridge(bridge: AcpLaunchBridge): PlanBridge {
         listeners.clear();
         plans.clear();
         planByVendor.clear();
+        modeBeforeBinding.clear();
         lastConfigs.clear();
         return connection.close();
       },
