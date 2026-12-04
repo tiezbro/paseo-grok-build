@@ -9,7 +9,7 @@
 
 [English](./README.md) | [中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
-`paseo-grok-build` 是面向官方 [Grok Build CLI](https://docs.x.ai/build/overview) 的独立 Paseo Provider 插件，在不改动 Paseo 本体的前提下，把 Grok Build 原生的 `_x.ai/*` ACP 扩展能力完整接入 Paseo。Paseo 内置的 **Grok** 预设只通过通用 ACP 连接 `grok agent stdio`，而 `paseo-grok-build` 专门补齐了计划审阅、原生交互提问、MCP elicitation、原生回退与 `/grok-fork`、按模型思考深度、`/context` 与累计美元费用、重试进度、Shell 工具详情、CLI 更新管理及可选的按会话 **Fast** 加速开关。[最新稳定版（`0.2.1`）](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.1)声明最低支持 Paseo **≥ 0.18.1**，`0.2.0` 的运行时集成验收基线为 Paseo **0.18.1** 与官方 Grok Build **1.0.100**。
+`paseo-grok-build` 是面向官方 [Grok Build CLI](https://docs.x.ai/build/overview) 的独立 Paseo Provider 插件，在不改动 Paseo 本体的前提下，把 Grok Build 原生的 `_x.ai/*` ACP 扩展能力完整接入 Paseo。Paseo 内置的 **Grok** 预设只通过通用 ACP 连接 `grok agent stdio`，而 `paseo-grok-build` 专门补齐了计划审阅、原生交互提问、MCP elicitation、原生回退与 `/grok-fork`、按模型思考深度、`/context` 与累计美元费用、重试进度、Shell 工具详情、CLI 更新管理及可选的按会话 **Fast** 加速开关。[最新稳定版（`0.2.2`）](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.2)声明最低支持 Paseo **≥ 0.18.1**，`0.2.0` 的运行时集成验收基线为 Paseo **0.18.1** 与官方 Grok Build **1.0.100**。
 
 <!-- readme:positioning -->
 <a name="产品定位"></a>
@@ -41,7 +41,7 @@ Paseo `0.18.1` 的 ACP 目录里虽然自带了 **Grok** 预设（`id: "grok"`�
 #### 能力表基线
 
 - **Paseo 内置 Grok：** [Paseo `0.18.1`](https://github.com/getpaseo/paseo/releases/tag/v0.18.1) 内置 ACP 目录预设 `grok`（通过 Paseo 通用 ACP 客户端运行 `grok agent stdio`）。
-- **Grok Build（`paseo-grok-build`）：** 同版本 Paseo `0.18.1` + [`paseo-grok-build` `0.2.1`](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.1) + 官方 Grok Build CLI `1.0.100`。
+- **Grok Build（`paseo-grok-build`）：** 同版本 Paseo `0.18.1` + [`paseo-grok-build` `0.2.2`](https://github.com/tiezbro/paseo-grok-build/releases/tag/v0.2.2) + 官方 Grok Build CLI `1.0.100`。
 
 下表基于双方已发布代码、插件契约与关联测试整理，直接对比两者在 Paseo 中对**同一套官方 Grok Build CLI（`grok agent stdio`）能力**的适配差异。
 
@@ -62,7 +62,7 @@ Paseo `0.18.1` 的 ACP 目录里虽然自带了 **Grok** 预设（`id: "grok"`�
 | CLI 版本检查、更新与启动诊断 | 目录预设仅有静态安装链接和启动命令；Provider 设置中无 `grok update` 流程。 | 实现 Paseo `ProviderInstallation` 契约，在 **Provider settings** 中支持 `grok --version`、`grok update --check` 与 `grok update`，并在 ACP 初始化前失败时透出脱敏后的真实 `stderr`。 |
 | 共同 CLI / ACP 边界 | 官方 TUI 专属快捷命令（`/btw`、`/copy`、`/import-claude`、`/share`）不是 ACP 输入栏命令；Grok `1.0.97` 不支持 `additionalDirectories`。 | 受同一套官方 CLI / ACP 边界约束——需要使用 TUI 专属命令时，在 Paseo 终端内启动官方 `grok` TUI 即可。 |
 
-依据来源：[Paseo ACP Provider 目录（`grok` 预设）](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/app/src/data/acp-provider-catalog.ts#L236-L244)、[Paseo 通用 ACP 客户端](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/server/src/server/agent/providers/generic-acp-agent.ts)、[Paseo ACP 插件 SDK（`perModelThinkingOptions`）](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/plugin/src/server/acp-internal/connection.ts#L877)、[Paseo Provider 插件文档](https://github.com/getpaseo/paseo/blob/v0.18.1/public-docs/plugins/providers.md)，以及 `paseo-grok-build` `0.2.1` 各模块源码（[`provider.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/provider.ts)、[`acp-launch-bridge.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/acp-launch-bridge.ts)、[`plan-bridge.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/plan-bridge.ts)、[`questions.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/questions.ts)、[`mcp.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/mcp.ts)、[`rewind.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/rewind.ts)、[`usage.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/usage.ts)、[`retry.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/retry.ts)、[`tool-detail.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/tool-detail.ts)、[`config-errors.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/config-errors.ts)、[`session-speed.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/session-speed.ts) 与 [`installation.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.1/server/installation.ts)）。
+依据来源：[Paseo ACP Provider 目录（`grok` 预设）](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/app/src/data/acp-provider-catalog.ts#L236-L244)、[Paseo 通用 ACP 客户端](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/server/src/server/agent/providers/generic-acp-agent.ts)、[Paseo ACP 插件 SDK（`perModelThinkingOptions`）](https://github.com/getpaseo/paseo/blob/v0.18.1/packages/plugin/src/server/acp-internal/connection.ts#L877)、[Paseo Provider 插件文档](https://github.com/getpaseo/paseo/blob/v0.18.1/public-docs/plugins/providers.md)，以及 `paseo-grok-build` `0.2.2` 各模块源码（[`provider.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/provider.ts)、[`acp-launch-bridge.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/acp-launch-bridge.ts)、[`plan-bridge.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/plan-bridge.ts)、[`questions.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/questions.ts)、[`mcp.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/mcp.ts)、[`rewind.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/rewind.ts)、[`usage.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/usage.ts)、[`retry.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/retry.ts)、[`tool-detail.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/tool-detail.ts)、[`config-errors.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/config-errors.ts)、[`session-speed.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/session-speed.ts) 与 [`installation.ts`](https://github.com/tiezbro/paseo-grok-build/blob/v0.2.2/server/installation.ts)）。
 
 <!-- readme:architecture -->
 ## 架构
@@ -95,7 +95,7 @@ grok agent stdio → local loopback Responses adapter (per-session tier) → con
 **从 npm 安装（推荐）：**
 
 ```bash
-paseo plugin install npm:paseo-grok-build@0.2.1
+paseo plugin install npm:paseo-grok-build@0.2.2
 ```
 
 **从 GitHub 安装（daemon 主机可访问 Git 时）：**

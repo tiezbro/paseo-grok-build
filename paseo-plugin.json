@@ -1,8 +1,18 @@
 {
   "id": "paseo-grok-build",
   "name": "Grok Build",
-  "description": "Run the official Grok Build CLI in Paseo through its native ACP stdio server",
+  "description": "Run the official Grok Build CLI in Paseo over native ACP with full effort, mode, usage, rewind, fork, and plan-review parity.",
+  "icon": "docs/images/paseo-grok-build-icon.png",
+  "media": [
+    "docs/images/paseo-grok-build-composer.png"
+  ],
   "requirements": {
     "paseo": ">=0.18.1"
+  },
+  "translations": {
+    "zh-CN": {
+      "name": "Grok Build",
+      "description": "通过原生 ACP 在 Paseo 中运行官方 Grok Build CLI，完整适配推理强度、权限模式、用量计费、回溯、分叉与计划审批。"
+    }
   }
 }

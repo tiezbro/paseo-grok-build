@@ -85,7 +85,7 @@ test("bilingual READMEs stay aligned on structure, links, and executable example
   }
 
   const changelog = readDoc("CHANGELOG.md");
-  for (const version of ["0.2.1", "0.2.0", "0.1.0"]) {
+  for (const version of ["0.2.2", "0.2.1", "0.2.0", "0.1.0"]) {
     if (!changelog.includes(`## ${version}`)) {
       failures.push(`CHANGELOG.md does not record release ${version}`);
     }

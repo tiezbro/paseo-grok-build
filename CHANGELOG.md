@@ -2,6 +2,21 @@
 
 All notable changes to `paseo-grok-build` are recorded here.
 
+## 0.2.2 - 2026-12-04
+
+### Added
+
+- Add `npm-shrinkwrap.json` to lock runtime dependencies (`zod`) for reviewed npm installation in the Paseo plugin registry (`paseo.sh/plugins`).
+- Add PNG manifest icon (`docs/images/paseo-grok-build-icon.png`), card preview media (`docs/images/paseo-grok-build-composer.png`), Chinese manifest translations, and `OVERVIEW.zh-CN.md` to the published package.
+
+### Changed
+
+- Rewrite `OVERVIEW.md` and align `package.json` and `paseo-plugin.json` descriptions with Paseo's official plugin listing guidelines.
+
+### Upgrade
+
+- Install with `paseo plugin install npm:paseo-grok-build@0.2.2`.
+
 ## 0.2.1 - 2026-12-04
 
 ### Changed

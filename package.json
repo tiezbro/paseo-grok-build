@@ -1,7 +1,7 @@
 {
   "name": "paseo-grok-build",
-  "version": "0.2.1",
-  "description": "Independent Paseo provider plugin for the official Grok Build CLI over native ACP",
+  "version": "0.2.2",
+  "description": "Run the official Grok Build CLI in Paseo over native ACP with full effort, mode, usage, rewind, fork, and plan-review parity.",
   "type": "module",
   "author": {
     "name": "tiezbro"
@@ -34,10 +34,14 @@
     "server",
     "shared",
     "paseo-plugin.json",
+    "npm-shrinkwrap.json",
     "scripts/speed-service.py",
     "scripts/reset-session-speed.mjs",
     "scripts/start-speed-preview.py",
+    "docs/images/paseo-grok-build-icon.png",
+    "docs/images/paseo-grok-build-composer.png",
     "OVERVIEW.md",
+    "OVERVIEW.zh-CN.md",
     "README.md",
     "README.zh-CN.md",
     "CHANGELOG.md",
