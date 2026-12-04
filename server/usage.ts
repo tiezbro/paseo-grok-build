@@ -106,7 +106,8 @@ function cachePercent(cachedRead: number | undefined, input: number): number | n
 }
 
 function formatCost(usd: number | undefined): string | null {
-  if (usd === undefined || !Number.isFinite(usd) || usd <= 0) return null;
+  if (usd === undefined || !Number.isFinite(usd) || usd < 0) return null;
+  if (usd === 0) return "$0.00";
   if (usd < 0.0005) return "<$0.001";
   return usd < 0.9995 ? `$${usd.toFixed(3)}` : `$${usd.toFixed(2)}`;
 }
@@ -155,7 +156,10 @@ export function parseSessionUsage(output: string): GrokSessionUsage | null {
   const input = finiteNumber(session.inputTokens);
   const tokensOut = finiteNumber(session.outputTokens);
   const cached = finiteNumber(session.cachedReadTokens);
-  const cost = finiteNumber(session.costUsd) ?? finiteNumber(session.totalCostUsd);
+  const dollars = finiteNumber(session.costUsd) ?? finiteNumber(session.totalCostUsd);
+  const ticks = finiteNumber(session.costUsdTicks);
+  // grok usage reports ten billion ticks per US dollar.
+  const cost = dollars ?? (ticks !== undefined && ticks >= 0 ? ticks / 1e10 : undefined);
   const turns = finiteNumber(session.turnCount);
   if (input !== undefined) usage.inputTokens = input;
   if (tokensOut !== undefined) usage.outputTokens = tokensOut;

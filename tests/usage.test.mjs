@@ -60,6 +60,23 @@ test("session metrics include a reported cost but not an unreported one", () => 
   assert.equal(sessionMetrics({ inputTokens: 1, outputTokens: 1 }).some((m) => m.label === "Cost"), false);
 });
 
+test("session cost uses native USD ticks and distinguishes zero from absent", () => {
+  const cases = [
+    [{ costUsdTicks: 1_250_000_000 }, "$0.125"],
+    [{ costUsdTicks: 0 }, "$0.00"],
+    [{ costUsd: 0, costUsdTicks: 1_250_000_000 }, "$0.00"],
+    [{ totalCostUsd: 2, costUsdTicks: 1_250_000_000 }, "$2.00"],
+    [{ costUsdTicks: 1 }, "<$0.001"],
+    [{ costUsdTicks: -1 }, undefined],
+    [{}, undefined],
+  ];
+  for (const [fields, expected] of cases) {
+    const usage = parseSessionUsage(JSON.stringify({ session: { inputTokens: 26, ...fields } }));
+    const cost = sessionMetrics(usage).find((metric) => metric.label === "Cost");
+    assert.equal(cost?.value, expected, JSON.stringify(fields));
+  }
+});
+
 test("session usage parsing reads the official grok usage shape", () => {
   const parsed = parseSessionUsage(
     JSON.stringify({
