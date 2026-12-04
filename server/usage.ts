@@ -41,7 +41,9 @@ interface SessionState {
   request?: AcpRequest;
   turnUsage?: GrokTurnUsage;
   lastTokenUsage?: ProviderUsage;
-  contextKey?: string;
+  context?: GrokContextReading;
+  totalCostUsd?: number;
+  usageKey?: string;
   refreshing?: boolean;
   refreshAgain?: boolean;
   summaryKey?: string;
@@ -299,14 +301,15 @@ export class GrokUsageTracker {
     state.refreshing = true;
     void request("_x.ai/session/info", { sessionId: nativeSessionId })
       .then((payload) => {
-        if (!this.sessions.has(sessionId)) return;
+        if (this.sessions.get(sessionId) !== state || state.nativeSessionId !== nativeSessionId) return;
         this.publishAgentProfile(sessionId, payload);
-        const reading = contextFromSessionInfo(payload);
-        if (reading) this.publishContext(sessionId, reading);
-        else this.publishContextUnavailable(sessionId);
+        state.context = contextFromSessionInfo(payload) ?? undefined;
+        this.publishUsage(sessionId, state);
       })
       .catch(() => {
-        this.publishContextUnavailable(sessionId);
+        if (this.sessions.get(sessionId) !== state || state.nativeSessionId !== nativeSessionId) return;
+        state.context = undefined;
+        this.publishUsage(sessionId, state);
       })
       .finally(() => {
         state.refreshing = false;
@@ -328,11 +331,13 @@ export class GrokUsageTracker {
     state.summaryRefreshing = true;
     void this.readSessionUsage(nativeSessionId)
       .then((output) => {
-        if (!this.sessions.has(sessionId)) return;
+        if (this.sessions.get(sessionId) !== state || state.nativeSessionId !== nativeSessionId) return;
         const parsed = parseSessionUsage(output);
         if (!parsed) return;
+        state.totalCostUsd = parsed.costUsd !== undefined && parsed.costUsd >= 0 ? parsed.costUsd : undefined;
+        this.publishUsage(sessionId, state);
         const metrics = sessionMetrics(parsed);
-        if (metrics.length === 0) return;
+        if (metrics.length === 0 && !state.summaryKey) return;
         const key = JSON.stringify(metrics);
         if (key === state.summaryKey) return;
         state.summaryKey = key;
@@ -374,26 +379,17 @@ export class GrokUsageTracker {
     });
   }
 
-  private publishContextUnavailable(sessionId: string): void {
-    const state = this.sessions.get(sessionId);
-    if (!state?.contextKey) return;
-    const usage: ProviderUsage = { ...(state.lastTokenUsage ?? {}) };
+  private publishUsage(sessionId: string, state: SessionState): void {
+    if (!state.context && state.totalCostUsd === undefined && !state.usageKey) return;
+    const usage: ProviderUsage = { ...state.lastTokenUsage };
+    if (state.context) {
+      usage.contextWindowUsedTokens = state.context.usedTokens;
+      usage.contextWindowMaxTokens = state.context.maxTokens;
+    }
+    if (state.totalCostUsd !== undefined) usage.totalCostUsd = state.totalCostUsd;
     const key = JSON.stringify(usage);
-    if (key === state.contextKey) return;
-    state.contextKey = key;
-    this.publish({ type: "usage", sessionId, usage });
-  }
-
-  private publishContext(sessionId: string, reading: GrokContextReading): void {
-    const state = this.state(sessionId);
-    const usage: ProviderUsage = {
-      ...(state.lastTokenUsage ?? {}),
-      contextWindowUsedTokens: reading.usedTokens,
-      contextWindowMaxTokens: reading.maxTokens,
-    };
-    const key = JSON.stringify(usage);
-    if (key === state.contextKey) return;
-    state.contextKey = key;
+    if (key === state.usageKey) return;
+    state.usageKey = key;
     this.publish({ type: "usage", sessionId, usage });
   }
 
