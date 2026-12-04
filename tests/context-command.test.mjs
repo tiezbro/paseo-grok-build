@@ -197,6 +197,88 @@ test("canceled or failed /context turns do not produce a result", async () => {
   }
 });
 
+test("a stale assistant chunk before this turn starts cannot suppress the reading", async () => {
+  const tracker = trackerWith(SESSION_INFO);
+  const { fake, connection, events } = await open(tracker);
+  await sendPrompt(connection, textContext());
+  fake.emit({
+    type: "timeline.item",
+    sessionId: "s1",
+    item: { type: "assistant_message", id: "old-turn", text: "older turn text" },
+  });
+  await complete(fake);
+
+  assert.equal(contextItems(events).length, 1);
+});
+
+test("the context reading is published before its turn completes", async () => {
+  const tracker = trackerWith(SESSION_INFO);
+  const { fake, connection, events } = await open(tracker);
+  const start = events.length;
+  await sendPrompt(connection, textContext());
+  await complete(fake);
+
+  const slice = events.slice(start);
+  const output = slice.findIndex(
+    (event) =>
+      event.type === "timeline.item" &&
+      event.item.type === "assistant_message" &&
+      event.item.id === "grok-context-context-1",
+  );
+  const completed = slice.findIndex(
+    (event) => event.type === "session.turn" && event.state === "completed",
+  );
+  assert.ok(output >= 0);
+  assert.ok(completed >= 0);
+  assert.ok(output < completed);
+});
+
+test("an ordinary prompt does not discard a still-running context entry", async () => {
+  const tracker = trackerWith(SESSION_INFO);
+  const { fake, connection, events } = await open(tracker);
+  await sendPrompt(connection, textContext());
+  await sendPrompt(
+    connection,
+    { type: "message", content: [{ type: "text", text: "hello" }] },
+    "ordinary",
+  );
+  await complete(fake);
+
+  assert.equal(contextItems(events).length, 1);
+});
+
+test("a rejected context send leaves no result behind", async () => {
+  const tracker = trackerWith(SESSION_INFO);
+  const fake = fakeConnection();
+  fake.connection.send = async () => {
+    throw new Error("session is closed");
+  };
+  const connection = attachUsageEvents(fake.connection, tracker);
+  const events = [];
+  connection.onEvent((event) => events.push(event));
+  fake.emit({ type: "session.opened", sessionId: "s1", cwd: "/tmp", capabilities: [], restoration: "core" });
+  fake.emit({ type: "session.ready", sessionId: "s1" });
+  tracker.rememberNativeSession("s1", "native-1");
+  await settle();
+
+  await assert.rejects(connection.send({
+    type: "session.prompt",
+    sessionId: "s1",
+    prompt: { clientMessageId: "context-1", delivery: "auto", input: textContext() },
+  }));
+  fake.emit({
+    type: "session.prompt_result",
+    sessionId: "s1",
+    clientMessageId: "context-1",
+    result: { type: "turn", turnId: "acp:context-1" },
+  });
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "acp:context-1", state: "started" });
+  fake.emit({ type: "session.turn", sessionId: "s1", turnId: "acp:context-1", state: "completed" });
+  await settle();
+
+  assert.equal(contextItems(events).length, 0);
+});
+
 test("a superseded turn cannot consume the next /context result", async () => {
   const tracker = trackerWith(SESSION_INFO);
   const { fake, connection, events } = await open(tracker);

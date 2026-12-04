@@ -48,7 +48,8 @@ interface SessionState {
   request?: AcpRequest;
   turnUsage?: GrokTurnUsage;
   lastTokenUsage?: ProviderUsage;
-  contextCommand?: GrokContextCommand;
+  contextCommands?: Map<string, GrokContextCommand>;
+  activeContextTurnId?: string;
   contextKey?: string;
   refreshing?: boolean;
   refreshAgain?: boolean;
@@ -326,43 +327,59 @@ export class GrokUsageTracker {
   }
 
   observePrompt(input: ProviderInput): void {
-    if (input.type !== "session.prompt") return;
+    if (input.type !== "session.prompt" || !isContextCommandPrompt(input.prompt)) return;
     const state = this.state(input.sessionId);
-    if (isContextCommandPrompt(input.prompt)) {
-      state.contextCommand = { clientMessageId: input.prompt.clientMessageId, nativeOutput: false };
-    } else {
-      state.contextCommand = undefined;
-    }
+    const commands = state.contextCommands ?? (state.contextCommands = new Map());
+    commands.set(input.prompt.clientMessageId, {
+      clientMessageId: input.prompt.clientMessageId,
+      nativeOutput: false,
+    });
   }
 
   markContextNativeOutput(sessionId: string): void {
-    const pending = this.sessions.get(sessionId)?.contextCommand;
-    if (pending) pending.nativeOutput = true;
+    const state = this.sessions.get(sessionId);
+    const turnId = state?.activeContextTurnId;
+    if (!state || !turnId) return;
+    for (const pending of state.contextCommands?.values() ?? []) {
+      if (pending.turnId === turnId) pending.nativeOutput = true;
+    }
   }
 
   rememberContextTurn(sessionId: string, clientMessageId: string, turnId: string): void {
-    const pending = this.sessions.get(sessionId)?.contextCommand;
-    if (pending?.clientMessageId === clientMessageId) pending.turnId = turnId;
+    const state = this.sessions.get(sessionId);
+    const pending = state?.contextCommands?.get(clientMessageId);
+    if (!state || !pending) return;
+    pending.turnId = turnId;
+    state.activeContextTurnId = turnId;
   }
 
   takeContextCommand(sessionId: string, turnId: string): GrokContextCommand | null {
     const state = this.sessions.get(sessionId);
-    const pending = state?.contextCommand;
-    if (!state || !pending || pending.turnId !== turnId) return null;
-    state.contextCommand = undefined;
-    return pending;
+    let found: GrokContextCommand | null = null;
+    for (const [clientMessageId, pending] of state?.contextCommands ?? []) {
+      if (pending.turnId !== turnId) continue;
+      found = pending;
+      state?.contextCommands?.delete(clientMessageId);
+      break;
+    }
+    if (state?.activeContextTurnId === turnId) state.activeContextTurnId = undefined;
+    return found;
   }
 
   dropContextCommand(sessionId: string, turnId: string): void {
     const state = this.sessions.get(sessionId);
-    if (state?.contextCommand?.turnId === turnId) state.contextCommand = undefined;
+    for (const [clientMessageId, pending] of state?.contextCommands ?? []) {
+      if (pending.turnId === turnId) state?.contextCommands?.delete(clientMessageId);
+    }
+    if (state?.activeContextTurnId === turnId) state.activeContextTurnId = undefined;
   }
 
   dropContextPrompt(sessionId: string, clientMessageId: string): void {
     const state = this.sessions.get(sessionId);
-    if (state?.contextCommand?.clientMessageId === clientMessageId) {
-      state.contextCommand = undefined;
-    }
+    const pending = state?.contextCommands?.get(clientMessageId);
+    if (!state?.contextCommands || !pending) return;
+    state.contextCommands.delete(clientMessageId);
+    if (state.activeContextTurnId === pending.turnId) state.activeContextTurnId = undefined;
   }
 
   async readSessionInfo(sessionId: string): Promise<unknown> {
@@ -580,6 +597,17 @@ export function attachUsageEvents(
     for (const listener of listeners) listener(event);
   };
 
+  const readContextReport = (sessionId: string): Promise<string | null> =>
+    new Promise((resolve) => {
+      // A failed or slow native read must not hold the turn open forever.
+      const timer = setTimeout(() => resolve(null), 2000);
+      tracker
+        .readSessionInfo(sessionId)
+        .then((payload) => resolve(contextReportFromSessionInfo(payload)))
+        .catch(() => resolve(null))
+        .finally(() => clearTimeout(timer));
+    });
+
   const deliver = (update: GrokUsageUpdate) => {
     if (update.type === "usage") {
       publish({ type: "session.usage", sessionId: update.sessionId, usage: update.usage });
@@ -659,10 +687,9 @@ export function attachUsageEvents(
         tracker.refreshSessionSummary(event.sessionId);
         const pending = tracker.takeContextCommand(event.sessionId, event.turnId);
         if (pending && !pending.nativeOutput) {
-          void tracker
-            .readSessionInfo(event.sessionId)
-            .then((payload) => {
-              const text = contextReportFromSessionInfo(payload);
+          const completion = outgoing;
+          void readContextReport(event.sessionId)
+            .then((text) => {
               if (!text || !opened.has(event.sessionId)) return;
               publish({
                 type: "timeline.item",
@@ -674,7 +701,8 @@ export function attachUsageEvents(
                 },
               });
             })
-            .catch(() => undefined);
+            .finally(() => publish(completion));
+          return;
         }
       }
     } else if (event.type === "session.prompt_result") {
@@ -700,9 +728,16 @@ export function attachUsageEvents(
   return {
     version: connection.version,
     capabilities,
-    send: (input) => {
+    async send(input) {
       tracker.observePrompt(input);
-      return connection.send(input);
+      try {
+        return await connection.send(input);
+      } catch (error) {
+        if (input.type === "session.prompt") {
+          tracker.dropContextPrompt(input.sessionId, input.prompt.clientMessageId);
+        }
+        throw error;
+      }
     },
     onEvent(listener) {
       listeners.add(listener);
