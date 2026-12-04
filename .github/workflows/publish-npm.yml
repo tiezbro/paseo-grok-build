@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       release_tag: ${{ steps.release_tag.outputs.value }}
+      package_name: ${{ steps.release_source.outputs.package_name }}
     steps:
       - id: release_tag
         env:
@@ -51,13 +52,19 @@ jobs:
         with:
           node-version: 24
       - name: Verify release source
+        id: release_source
         env:
           RELEASE_TAG: ${{ steps.release_tag.outputs.value }}
         run: |
           test -f package.json
           test -f paseo-plugin.json
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          node -e 'const p = require("./package.json"); if (p.name !== "paseo-grok-build-cli" || p.private || "v" + p.version !== process.env.RELEASE_TAG) process.exit(1)'
+          case "$RELEASE_TAG" in
+            v0.1.0|v0.2.0) package_name=paseo-grok-build-cli ;;
+            *) package_name=paseo-grok-build ;;
+          esac
+          EXPECTED_PACKAGE="$package_name" node -e 'const p = require("./package.json"); if (p.name !== process.env.EXPECTED_PACKAGE || p.private || "v" + p.version !== process.env.RELEASE_TAG) process.exit(1)'
+          printf 'package_name=%s\n' "$package_name" >> "$GITHUB_OUTPUT"
           git fetch --no-tags origin main
           git merge-base --is-ancestor HEAD origin/main
       - run: |
@@ -94,13 +101,14 @@ jobs:
       - name: Publish the verified tarball
         env:
           RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          PACKAGE_NAME: ${{ needs.build.outputs.package_name }}
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
-          package_file="./release-package/paseo-grok-build-cli-${version}.tgz"
+          package_file="./release-package/${PACKAGE_NAME}-${version}.tgz"
           test -f "$package_file"
           expected_integrity="$(node -p "require('./release-package/npm-pack.json')[0].integrity")"
-          published_integrity="$(npm view "paseo-grok-build-cli@${version}" dist.integrity 2>/dev/null || true)"
+          published_integrity="$(npm view "${PACKAGE_NAME}@${version}" dist.integrity 2>/dev/null || true)"
           if [[ -n "$published_integrity" ]]; then
             if [[ "$published_integrity" == "$expected_integrity" ]]; then
               echo "npm already has matching integrity for ${version}; skipping publish."
@@ -117,10 +125,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          PACKAGE_NAME: ${{ needs.build.outputs.package_name }}
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
-          package_file="release-package/paseo-grok-build-cli-${version}.tgz"
+          package_file="release-package/${PACKAGE_NAME}-${version}.tgz"
           contents_file="release-package/npm-pack-contents.txt"
 
           reconcile_asset() {

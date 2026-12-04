@@ -1,10 +1,10 @@
-# paseo-grok-build-cli
+# paseo-grok-build
 
 Independent Paseo plugin for the official [Grok Build CLI](https://docs.x.ai/build/overview). Grok Build stays the executor; this package connects Paseo to `grok agent stdio` over ACP on the daemon host.
 
-- **npm package name:** `paseo-grok-build-cli` (version **0.2.0**)
+- **npm package name:** `paseo-grok-build` (version **0.2.1**)
 - **Repository:** [github.com/tiezbro/paseo-grok-build](https://github.com/tiezbro/paseo-grok-build)
-- **Declared minimum:** Paseo **≥ 0.18.1** (`paseo-plugin.json`); **integration evidence in this release is on Paseo 0.18.1** with official Grok Build **1.0.100** on the daemon host (newer Paseo versions are not exhaustively re-tested here).
+- **Declared minimum:** Paseo **≥ 0.18.1** (`paseo-plugin.json`); **runtime integration evidence from v0.2.0 is on Paseo 0.18.1** with official Grok Build **1.0.100** on the daemon host (newer Paseo versions are not exhaustively re-tested here).
 - **Requirements:** `grok` on the daemon `PATH` (install Grok Build separately; the plugin does not ship or update the binary).
 
 ## Session speed
@@ -26,8 +26,10 @@ Use Paseo’s plugin installer (`paseo plugin install --help`).
 **From npm:**
 
 ```bash
-paseo plugin install npm:paseo-grok-build-cli@0.2.0
+paseo plugin install npm:paseo-grok-build@0.2.1
 ```
+
+The previous npm package, `paseo-grok-build-cli`, remains available for existing installs. Starting with 0.2.1, use `paseo-grok-build` for new installs. The Paseo manifest ID and provider ID are unchanged.
 
 From this GitHub repository (when the daemon can reach Git):
 
@@ -38,7 +40,7 @@ paseo plugin install git:tiezbro/paseo-grok-build
 From a checkout or extracted package directory:
 
 ```bash
-paseo plugin install /absolute/path/to/paseo-grok-build-cli
+paseo plugin install /absolute/path/to/paseo-grok-build
 ```
 
 After install, enable the plugin if needed, then create a session with provider **`Grok Build`** (`grok-build`).

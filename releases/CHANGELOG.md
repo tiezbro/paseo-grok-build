@@ -1,3 +1,7 @@
+## 0.2.1
+
+- Install from npm as `paseo-grok-build`. Existing installations keep their plugin identity and the previous package remains available.
+
 ## 0.2.0
 
 - Use the Fast lightning button to request priority processing for one Grok session through the optional local Responses adapter. Switching models and restoring a session preserve its speed setting.
